@@ -1,7 +1,8 @@
 services:
   - type: web
-    name: abalone-online
+    name: playabalone
     runtime: node
+    region: frankfurt
     plan: free
     buildCommand: npm install
     startCommand: npm start
