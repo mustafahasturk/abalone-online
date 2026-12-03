@@ -1,0 +1,394 @@
+(function (Root) {
+  'use strict';
+
+  const PresetColors = [
+    ['#81b64c', '#4e7a27'],
+    ['#4b83d8', '#29549c'],
+    ['#d97706', '#92400e'],
+    ['#9333ea', '#581c87'],
+    ['#e05252', '#991b1b'],
+    ['#0d9488', '#115e59'],
+    ['#ec4899', '#9d174d'],
+    ['#475569', '#1e293b']
+  ];
+
+  const BotProfiles = {
+    easy: { NameKey: 'BotNameEasy', Elo: 600, DescKey: 'BotEasyDesc', Color: '#0d9488' },
+    medium: { NameKey: 'BotNameMedium', Elo: 1100, DescKey: 'BotMediumDesc', Color: '#4b83d8' },
+    hard: { NameKey: 'BotNameHard', Elo: 1650, DescKey: 'BotHardDesc', Color: '#d97706' }
+  };
+
+  const SafeImageDataUrlPattern = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  const TagAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function ComputeUserTag(UserId) {
+    const Text = String(UserId || '');
+    let Hash = 2166136261;
+    for (let Index = 0; Index < Text.length; Index++) {
+      Hash ^= Text.charCodeAt(Index);
+      Hash = Math.imul(Hash, 16777619) >>> 0;
+    }
+    let Tag = '';
+    for (let Step = 0; Step < 4; Step++) {
+      Tag += TagAlphabet[Hash % TagAlphabet.length];
+      Hash = Math.floor(Hash / TagAlphabet.length);
+      if (Hash === 0) Hash = 982451653 + Step;
+    }
+    return Tag;
+  }
+
+  function EscapeHtml(Value) {
+    return String(Value == null ? '' : Value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function GetBotName(Difficulty, I18n) {
+    const Bot = BotProfiles[Difficulty] || BotProfiles.medium;
+    return I18n ? I18n.Translate(Bot.NameKey) : Bot.NameKey;
+  }
+
+  function RenderAvatarHtml(Avatar, Name = 'P', ExtraClass = '') {
+    const Initial = EscapeHtml((String(Name || 'P').trim()[0] || 'P').toUpperCase());
+    if (typeof Avatar === 'string' && SafeImageDataUrlPattern.test(Avatar)) {
+      return `<div class="avatar-circle ${ExtraClass}"><img src="${Avatar}" alt="${Initial}" /></div>`;
+    }
+    let Index = 0;
+    if (typeof Avatar === 'string' && Avatar.startsWith('preset:')) {
+      Index = Math.abs(parseInt(Avatar.split(':')[1], 10) || 0) % PresetColors.length;
+    }
+    const [ColorA, ColorB] = PresetColors[Index];
+    return `<div class="avatar-circle ${ExtraClass}" style="background:linear-gradient(135deg,${ColorA},${ColorB})"><span>${Initial}</span></div>`;
+  }
+
+  function RenderBotAvatarHtml(Difficulty, ExtraClass = '') {
+    const Bot = BotProfiles[Difficulty] || BotProfiles.medium;
+    return `<div class="avatar-circle bot-av ${ExtraClass}" style="background:${Bot.Color}">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><line x1="12" y1="2" x2="12" y2="6"/><circle cx="9" cy="12" r="1.2" fill="#fff"/><circle cx="15" cy="12" r="1.2" fill="#fff"/></svg>
+    </div>`;
+  }
+
+  function RenderGroupAvatarHtml(Avatar = '', ExtraClass = '') {
+    if (typeof Avatar === 'string' && SafeImageDataUrlPattern.test(Avatar)) {
+      return `<div class="avatar-circle group-avatar ${ExtraClass}"><img src="${Avatar}" alt="Group" /></div>`;
+    }
+    return `<div class="avatar-circle group-avatar ${ExtraClass}">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </div>`;
+  }
+
+  function ResizeImageFile(FileObj) {
+    return new Promise((Resolve, Reject) => {
+      const Reader = new FileReader();
+      Reader.onload = () => {
+        const Img = new Image();
+        Img.onload = () => {
+          const Canvas = document.createElement('canvas');
+          Canvas.width = 96;
+          Canvas.height = 96;
+          const Ctx = Canvas.getContext('2d');
+          const MinSide = Math.min(Img.width, Img.height);
+          const StartX = (Img.width - MinSide) / 2;
+          const StartY = (Img.height - MinSide) / 2;
+          Ctx.drawImage(Img, StartX, StartY, MinSide, MinSide, 0, 0, 96, 96);
+          let Output = Canvas.toDataURL('image/jpeg', 0.72);
+          if (Output.length > 28000) {
+            Output = Canvas.toDataURL('image/jpeg', 0.55);
+          }
+          Resolve(Output);
+        };
+        Img.onerror = Reject;
+        Img.src = Reader.result;
+      };
+      Reader.onerror = Reject;
+      Reader.readAsDataURL(FileObj);
+    });
+  }
+
+  class SocialStore {
+    constructor(Storage) {
+      this.Storage = Storage;
+      this.UserId = this.ResolveUserId();
+      this.Tag = ComputeUserTag(this.UserId);
+      this.ReloadFromStorage();
+    }
+
+    ReloadFromStorage() {
+      this.Username = this.Storage.Get('AbaloneUsername', '');
+      this.Avatar = this.Storage.Get('AbaloneAvatar', 'preset:0');
+      this.Elo = Number(this.Storage.Get('AbaloneElo', '1000')) || 1000;
+      this.Stats = this.Storage.GetJson('AbaloneStats', { Played: 0, Won: 0 });
+      this.Friends = this.Storage.GetJson('AbaloneFriends', []);
+      this.FriendRequests = this.Storage.GetJson('AbaloneFriendReqs', []);
+      this.DirectMessages = this.Storage.GetJson('AbaloneDms', {});
+      this.UnreadDms = this.Storage.GetJson('AbaloneUnreadDms', {});
+      this.Groups = this.Storage.GetJson('AbaloneGroups', []);
+      this.GroupMessages = this.Storage.GetJson('AbaloneGroupMsgs', {});
+      this.UnreadGroupMsgs = this.Storage.GetJson('AbaloneUnreadGroupMsgs', {});
+      this.MatchHistory = this.Storage.GetJson('AbaloneHistory', []);
+    }
+
+    ResolveUserId() {
+      let Id = this.Storage.Get('AbaloneUserId');
+      if (!Id) {
+        Id = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        this.Storage.Set('AbaloneUserId', Id);
+      }
+      return Id;
+    }
+
+    SaveProfile(Username, Avatar) {
+      if (Username !== undefined) {
+        this.Username = Username;
+        this.Storage.Set('AbaloneUsername', Username);
+      }
+      if (Avatar !== undefined) {
+        this.Avatar = Avatar;
+        this.Storage.Set('AbaloneAvatar', Avatar);
+      }
+    }
+
+    GetUserPayload() {
+      return {
+        UserId: this.UserId,
+        Tag: this.Tag,
+        Username: this.Username,
+        Avatar: this.Avatar,
+        Elo: this.Elo
+      };
+    }
+
+    AddFriend(User) {
+      if (!User || !User.UserId || User.UserId === this.UserId) return;
+      const Index = this.Friends.findIndex((F) => F.UserId === User.UserId);
+      const Entry = {
+        UserId: User.UserId,
+        Username: User.Username,
+        Tag: User.Tag || ComputeUserTag(User.UserId),
+        Avatar: User.Avatar || 'preset:0',
+        Elo: User.Elo || 1000,
+        Status: User.Status || 'online',
+        RoomCode: User.Status === 'in_game' ? (User.RoomCode || null) : null
+      };
+      if (Index === -1) this.Friends.unshift(Entry);
+      else this.Friends[Index] = { ...this.Friends[Index], ...Entry };
+      this.SaveFriends();
+    }
+
+    IsFriend(UserId) {
+      return this.Friends.some((F) => F.UserId === UserId);
+    }
+
+    RemoveFriend(UserId) {
+      this.Friends = this.Friends.filter((F) => F.UserId !== UserId);
+      this.SaveFriends();
+      this.ClearUnreadDm(UserId);
+    }
+
+    SaveFriends() {
+      this.Storage.SetJson('AbaloneFriends', this.Friends);
+    }
+
+    AddFriendRequest(FromUser) {
+      if (!FromUser || !FromUser.UserId) return;
+      if (this.Friends.some((F) => F.UserId === FromUser.UserId)) return;
+      if (this.FriendRequests.some((R) => R.UserId === FromUser.UserId)) return;
+      this.FriendRequests.unshift(FromUser);
+      this.Storage.SetJson('AbaloneFriendReqs', this.FriendRequests);
+    }
+
+    RemoveFriendRequest(UserId) {
+      this.FriendRequests = this.FriendRequests.filter((R) => R.UserId !== UserId);
+      this.Storage.SetJson('AbaloneFriendReqs', this.FriendRequests);
+    }
+
+    UpdateFriendStatus(Data) {
+      const Friend = this.Friends.find((Item) => Item.UserId === Data.UserId);
+      if (Friend) {
+        if (Data.Username) Friend.Username = Data.Username;
+        if (Data.Tag) Friend.Tag = Data.Tag;
+        if (Data.Avatar) Friend.Avatar = Data.Avatar;
+        if (Data.Elo) Friend.Elo = Data.Elo;
+        if (Data.Status) {
+          Friend.Status = Data.Status;
+          Friend.RoomCode = Data.Status === 'in_game' ? (Data.RoomCode || null) : null;
+        }
+        this.SaveFriends();
+      }
+
+      const Request = this.FriendRequests.find((Item) => Item.UserId === Data.UserId);
+      if (Request) {
+        if (Data.Username) Request.Username = Data.Username;
+        if (Data.Tag) Request.Tag = Data.Tag;
+        if (Data.Avatar) Request.Avatar = Data.Avatar;
+        if (Data.Elo) Request.Elo = Data.Elo;
+        this.Storage.SetJson('AbaloneFriendReqs', this.FriendRequests);
+      }
+
+      let GroupChanged = false;
+      this.Groups.forEach((Group) => {
+        const Member = Array.isArray(Group.Members) && Group.Members.find((M) => M.UserId === Data.UserId);
+        if (Member) {
+          if (Data.Username) Member.Username = Data.Username;
+          if (Data.Tag) Member.Tag = Data.Tag;
+          if (Data.Avatar) Member.Avatar = Data.Avatar;
+          if (Data.Elo) Member.Elo = Data.Elo;
+          GroupChanged = true;
+        }
+      });
+      if (GroupChanged) {
+        this.Storage.SetJson('AbaloneGroups', this.Groups);
+      }
+    }
+
+    UpsertGroup(Group) {
+      if (!Group || !Group.GroupId) return;
+      const Index = this.Groups.findIndex((G) => G.GroupId === Group.GroupId);
+      if (Index === -1) this.Groups.unshift(Group);
+      else this.Groups[Index] = Group;
+      this.Storage.SetJson('AbaloneGroups', this.Groups);
+    }
+
+    DeleteGroup(GroupId) {
+      this.Groups = this.Groups.filter((G) => G.GroupId !== GroupId);
+      this.Storage.SetJson('AbaloneGroups', this.Groups);
+      this.ClearUnreadGroup(GroupId);
+    }
+
+    GetGroup(GroupId) {
+      return this.Groups.find((G) => G.GroupId === GroupId) || null;
+    }
+
+    AppendGroupMessage(GroupId, Msg) {
+      if (!GroupId || !Msg) return false;
+      if (!this.GroupMessages[GroupId]) this.GroupMessages[GroupId] = [];
+      if (Msg.MsgId && this.GroupMessages[GroupId].some((Item) => Item.MsgId === Msg.MsgId)) {
+        return false;
+      }
+      this.GroupMessages[GroupId].push(Msg);
+      if (this.GroupMessages[GroupId].length > 80) this.GroupMessages[GroupId].shift();
+      this.Storage.SetJson('AbaloneGroupMsgs', this.GroupMessages);
+      return true;
+    }
+
+    IncrementUnreadGroup(GroupId) {
+      this.UnreadGroupMsgs[GroupId] = (this.UnreadGroupMsgs[GroupId] || 0) + 1;
+      this.Storage.SetJson('AbaloneUnreadGroupMsgs', this.UnreadGroupMsgs);
+    }
+
+    ClearUnreadGroup(GroupId) {
+      if (this.UnreadGroupMsgs[GroupId]) {
+        delete this.UnreadGroupMsgs[GroupId];
+        this.Storage.SetJson('AbaloneUnreadGroupMsgs', this.UnreadGroupMsgs);
+      }
+    }
+
+    MarkDirectMessagesDelivered(PeerId, MsgIds = []) {
+      if (!PeerId || !Array.isArray(MsgIds) || MsgIds.length === 0 || !this.DirectMessages[PeerId]) {
+        return false;
+      }
+      const IdSet = new Set(MsgIds);
+      let Changed = false;
+      this.DirectMessages[PeerId].forEach((Msg) => {
+        if (Msg.FromMe && Msg.Status === 'queued' && Msg.MsgId && IdSet.has(Msg.MsgId)) {
+          Msg.Status = 'sent';
+          Changed = true;
+        }
+      });
+      if (Changed) {
+        this.Storage.SetJson('AbaloneDms', this.DirectMessages);
+      }
+      return Changed;
+    }
+
+    AppendDirectMessage(PeerId, FromMe, Text, Timestamp = Date.now(), Status = 'sent', MsgId = null, ImageId = null) {
+      if (!this.DirectMessages[PeerId]) this.DirectMessages[PeerId] = [];
+      if (MsgId && this.DirectMessages[PeerId].some((Item) => Item.MsgId === MsgId)) {
+        return false;
+      }
+      this.DirectMessages[PeerId].push({ MsgId, FromMe, Text, ImageId, Timestamp, Status });
+      if (this.DirectMessages[PeerId].length > 80) this.DirectMessages[PeerId].shift();
+      this.Storage.SetJson('AbaloneDms', this.DirectMessages);
+      return true;
+    }
+
+    GetSortedThreads() {
+      return [...this.Friends].sort((A, B) => {
+        const ListA = this.DirectMessages[A.UserId] || [];
+        const ListB = this.DirectMessages[B.UserId] || [];
+        const LastA = ListA.length ? ListA[ListA.length - 1].Timestamp : 0;
+        const LastB = ListB.length ? ListB[ListB.length - 1].Timestamp : 0;
+        if (LastA !== LastB) return LastB - LastA;
+        const StatusScore = (S) => (S === 'online' ? 0 : (S === 'in_game' ? 1 : 2));
+        return StatusScore(A.Status) - StatusScore(B.Status);
+      });
+    }
+
+    IncrementUnreadDm(PeerId) {
+      this.UnreadDms[PeerId] = (this.UnreadDms[PeerId] || 0) + 1;
+      this.Storage.SetJson('AbaloneUnreadDms', this.UnreadDms);
+    }
+
+    ClearUnreadDm(PeerId) {
+      if (this.UnreadDms[PeerId]) {
+        delete this.UnreadDms[PeerId];
+        this.Storage.SetJson('AbaloneUnreadDms', this.UnreadDms);
+      }
+    }
+
+    GetTotalUnreadDms() {
+      const DmSum = Object.values(this.UnreadDms).reduce((Acc, Val) => Acc + Val, 0);
+      const GroupSum = Object.values(this.UnreadGroupMsgs).reduce((Acc, Val) => Acc + Val, 0);
+      return DmSum + GroupSum;
+    }
+
+    RecordMatch(Entry) {
+      this.Stats.Played += 1;
+      let EloDelta = 0;
+      if (Entry.IsRanked) {
+        if (Entry.Result === 'win') EloDelta = 12;
+        else if (Entry.Result === 'loss') EloDelta = -10;
+        else EloDelta = 1;
+        this.Elo = Math.max(100, this.Elo + EloDelta);
+        this.Storage.Set('AbaloneElo', this.Elo);
+      }
+      if (Entry.Result === 'win') this.Stats.Won += 1;
+      this.Storage.SetJson('AbaloneStats', this.Stats);
+
+      this.MatchHistory.unshift({
+        Id: 'm_' + Date.now(),
+        Opponent: Entry.Opponent,
+        OpponentAvatar: Entry.OpponentAvatar || 'preset:1',
+        BotDifficulty: Entry.BotDifficulty || null,
+        ModeKey: Entry.ModeKey || 'ModeLocal',
+        TimeControl: Entry.TimeControl || 0,
+        Layout: Entry.Layout || 'classic',
+        Result: Entry.Result,
+        EloDelta,
+        MoveCount: Entry.MoveCount || 0,
+        MyColor: Entry.MyColor || 1,
+        History: Entry.History || [],
+        Snapshots: Entry.Snapshots || [],
+        DateLabel: new Date().toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      });
+      if (this.MatchHistory.length > 25) this.MatchHistory.pop();
+      this.Storage.SetJson('AbaloneHistory', this.MatchHistory);
+    }
+  }
+
+  Root.AbaloneSocial = {
+    PresetColors,
+    BotProfiles,
+    SocialStore,
+    ComputeUserTag,
+    EscapeHtml,
+    GetBotName,
+    RenderAvatarHtml,
+    RenderBotAvatarHtml,
+    RenderGroupAvatarHtml,
+    ResizeImageFile
+  };
+})(typeof self !== 'undefined' ? self : this);

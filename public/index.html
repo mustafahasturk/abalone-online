@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#262421" />
+  <title>Abalone</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/logo.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/Styles/Main.css" />
+</head>
+<body>
+  <div class="app-layout" id="AppLayout">
+    <aside class="sidebar" id="Sidebar">
+      <a class="sidebar-brand" href="/" data-route="/" data-i18n-title="NavHome">
+        <img src="/icons/logo.svg" alt="Abalone" class="brand-logo" width="30" height="30" />
+        <span class="brand-name">Abalone</span>
+      </a>
+
+      <nav class="sidebar-nav">
+        <div class="nav-play-wrap">
+          <a class="nav-item" href="/play/online" data-route="/play/online" id="NavPlayBtn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span data-i18n="NavPlay">Play</span>
+          </a>
+          <div class="play-flyout">
+            <a class="flyout-item" href="/play/online" data-route="/play/online">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span data-i18n="NavOnlinePlay">Play Online</span>
+            </a>
+            <a class="flyout-item" href="/play/bots" data-route="/play/bots">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="3"/><line x1="12" y1="2" x2="12" y2="6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></svg>
+              <span data-i18n="NavBotsPlay">Play Bots</span>
+            </a>
+            <a class="flyout-item" href="/play/room" data-route="/play/room">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              <span data-i18n="NavPrivateRoom">Private Room</span>
+            </a>
+            <a class="flyout-item" href="/play/local" data-route="/play/local">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span data-i18n="NavLocalPlay">Pass &amp; Play</span>
+            </a>
+            <div class="flyout-divider"></div>
+            <a class="flyout-item" href="/history" data-route="/history">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span data-i18n="NavHistory">Game History</span>
+            </a>
+          </div>
+        </div>
+
+        <a class="nav-item" href="/friends" data-route="/friends">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span data-i18n="NavFriends">Friends</span>
+          <span class="nav-badge hidden" id="NavFriendsBadge">0</span>
+        </a>
+
+        <a class="nav-item" href="/messages" data-route="/messages">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="NavMessages">Messages</span>
+          <span class="nav-badge hidden" id="NavMessagesBadge">0</span>
+        </a>
+
+        <a class="nav-item" href="/history" data-route="/history">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span data-i18n="NavHistory">Game History</span>
+        </a>
+
+        <a class="nav-item" href="/settings" data-route="/settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span data-i18n="NavSettings">Settings</span>
+        </a>
+
+        <button class="nav-item return-game hidden" id="BtnReturnToGame">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span data-i18n="NavReturnGame">Return to Game</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="BtnSidebarRules">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span data-i18n="NavRules">Rules</span>
+        </button>
+        <button class="sidebar-profile" id="BtnProfile">
+          <div id="SidebarAvatarSlot"></div>
+          <div class="sidebar-profile-meta">
+            <span class="sidebar-username" id="HeaderUsername">Set Username</span>
+            <span class="sidebar-elo" id="HeaderElo">1000</span>
+          </div>
+          <span class="status-dot" id="ConnDot"></span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <button type="button" class="mobile-return-bar hidden" id="MobileReturnBar">
+        <span class="agc-live-dot"></span>
+        <span id="MobileReturnBarText" data-i18n="ReturnToActiveMatch">Active match in progress — Tap to return</span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <section class="view-section active" id="ViewHome">
+        <div class="dashboard-wrap">
+          <div class="dash-header">
+            <div class="dash-user" id="BtnHomeProfile">
+              <div id="HomeAvatarSlot"></div>
+              <div>
+                <div class="dash-name-row">
+                  <strong id="HomeUsername">Set Username</strong>
+                  <span class="elo-pill" id="HomeElo">1000</span>
+                </div>
+                <div class="dash-sub">
+                  <span class="status-dot" id="HomeConnDot"></span>
+                  <span id="OnlineStatsLabel" data-i18n="Connecting">Connecting...</span>
+                </div>
+              </div>
+            </div>
+            <div class="dash-head-actions">
+              <button class="icon-circle-btn hidden" id="BtnInstallPwaHome" data-i18n-title="InstallAppTitle">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </button>
+              <button class="icon-circle-btn" id="BtnHomeFriendsQuick" data-i18n-title="NavFriends">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              </button>
+              <button class="icon-circle-btn" id="BtnHomeRules" data-i18n-title="NavRules">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="active-game-card hidden" id="HomeActiveGameCard" role="button" tabindex="0">
+            <div class="agc-board-thumb">
+              <svg id="HomeMiniBoard" viewBox="-242 -214 484 428" aria-hidden="true"></svg>
+            </div>
+            <div class="agc-info">
+              <span class="agc-live-badge" id="HomeActiveGameBadge">
+                <span class="agc-live-dot"></span>
+                <span id="HomeActiveGameBadgeText" data-i18n="ActiveMatchBadge">Live Match</span>
+              </span>
+              <strong class="agc-title" id="HomeActiveGameTitle">Active Game</strong>
+              <span class="agc-sub" id="HomeActiveGameSub">Your turn</span>
+            </div>
+            <button type="button" class="btn-solid agc-btn" id="BtnHomeReturnGame" data-i18n="ReturnToGame">Return to Game</button>
+          </div>
+
+          <div class="dash-shortcuts">
+            <div class="shortcut-card accent play-chip-card" id="BtnHomeQuickPlay" role="button" tabindex="0">
+              <div class="play-card-top">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <div>
+                  <strong data-i18n="PlayOnlineTitle">Play Online</strong>
+                  <span data-i18n="PlayOnlineCardSub">Match with a live player</span>
+                </div>
+              </div>
+              <div class="home-time-chips" id="HomePlayTimeChips">
+                <button type="button" class="ht-chip active" data-home-time="0" data-i18n="ChipUnlimited">Unlimited</button>
+                <button type="button" class="ht-chip" data-home-time="180" data-i18n="Chip3m">3m</button>
+                <button type="button" class="ht-chip" data-home-time="300" data-i18n="Chip5m">5m</button>
+                <button type="button" class="ht-chip" data-home-time="600" data-i18n="Chip10m">10m</button>
+              </div>
+            </div>
+            <button class="shortcut-card" id="BtnShortcutBots">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="3"/><line x1="12" y1="2" x2="12" y2="6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></svg>
+              <div>
+                <strong data-i18n="PlayBotsTitle">Play Bots</strong>
+                <span data-i18n="PlayBotsSub">Alex, Liam, Master Kai</span>
+              </div>
+            </button>
+            <button class="shortcut-card" id="BtnShortcutRoom">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              <div>
+                <strong data-i18n="PrivateRoomTitle">Private Room</strong>
+                <span data-i18n="PrivateRoomSub">Create or Join</span>
+              </div>
+            </button>
+            <button class="shortcut-card" id="BtnShortcutLocal">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <div>
+                <strong data-i18n="NavLocalPlay">Pass &amp; Play</strong>
+                <span data-i18n="LocalPlaySub">Two players on one screen</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="dash-stats-strip">
+            <div class="dstat"><strong id="DStatPlayed">0</strong><span data-i18n="Played">Played</span></div>
+            <div class="dstat"><strong id="DStatWon">0</strong><span data-i18n="Won">Won</span></div>
+            <div class="dstat"><strong id="DStatRate">%0</strong><span data-i18n="WinRate">Win Rate</span></div>
+            <div class="dstat"><strong id="DStatElo">1000</strong><span data-i18n="Rating">Rating</span></div>
+          </div>
+
+          <div class="dash-block" id="HomeActivePlayersBlock">
+            <div class="block-head">
+              <h3 data-i18n="ActivePlayersTitle">Online Players</h3>
+              <a class="text-btn" href="/friends" data-route="/friends" data-i18n="All">All</a>
+            </div>
+            <div class="friends-rail" id="HomeActivePlayersList"></div>
+          </div>
+
+          <div class="dash-columns">
+            <div class="dash-block">
+              <div class="block-head">
+                <h3 data-i18n="ActiveFriends">Active Friends</h3>
+                <button class="text-btn" id="BtnDashGoFriends" data-i18n="All">All</button>
+              </div>
+              <div class="friends-rail" id="HomeFriendsList"></div>
+            </div>
+
+            <div class="dash-block">
+              <div class="block-head">
+                <h3 data-i18n="RecentGames">Recent Games</h3>
+                <button class="text-btn" id="BtnDashGoHistory" data-i18n="All">All</button>
+              </div>
+              <div class="recent-matches-list" id="HomeRecentList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mobile-home-cta">
+          <button class="btn-play-cta" id="BtnMobileOpenPlayHub" data-i18n="Play">Play</button>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewMobilePlayHub">
+        <div class="activity-topbar">
+          <button class="act-back-btn" id="BtnHubBack" aria-label="Back">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+          <h2 data-i18n="Play">Play</h2>
+          <button class="icon-circle-btn sm" id="BtnHubRules" aria-label="Rules">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+        </div>
+
+        <div class="play-hub-cards">
+          <button class="hub-card primary" data-play-mode="online">
+            <div class="hub-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+            <div class="hub-info">
+              <strong data-i18n="NavOnlinePlay">Play Online</strong>
+              <span data-i18n="OnlinePlaySub">Match with a random opponent</span>
+            </div>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+
+          <button class="hub-card" data-play-mode="bots">
+            <div class="hub-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="3"/><line x1="12" y1="2" x2="12" y2="6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/></svg></div>
+            <div class="hub-info">
+              <strong data-i18n="NavBotsPlay">Play Bots</strong>
+              <span data-i18n="BotsPlaySub">Practice at your own pace</span>
+            </div>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+
+          <button class="hub-card" data-play-mode="room">
+            <div class="hub-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></div>
+            <div class="hub-info">
+              <strong data-i18n="NavPrivateRoom">Private Room</strong>
+              <span data-i18n="PrivateRoomCardSub">Create a room or join with code</span>
+            </div>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+
+          <button class="hub-card" data-play-mode="local">
+            <div class="hub-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+            <div class="hub-info">
+              <strong data-i18n="NavLocalPlay">Pass &amp; Play</strong>
+              <span data-i18n="LocalPlaySub">Two players on one screen</span>
+            </div>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewPlaySetup">
+        <div class="activity-topbar mobile-only">
+          <button class="act-back-btn" id="BtnSetupBack" aria-label="Back">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+          <h2 id="MobileSetupTitle">Play Online</h2>
+          <span style="width:30px"></span>
+        </div>
+
+        <div class="pc-play-workspace">
+          <div class="pc-board-col">
+            <div class="player-bar">
+              <div class="player-identity">
+                <span class="marble-badge white"></span>
+                <div class="player-name" id="PreviewTopName" data-i18n="Opponent">Opponent</div>
+              </div>
+              <div class="clock-box" id="PreviewTopClock">Unlimited</div>
+            </div>
+
+            <div class="board-wrap preview-wrap">
+              <svg id="LobbyPreviewBoard" viewBox="-242 -214 484 428" aria-hidden="true"></svg>
+            </div>
+
+            <div class="player-bar">
+              <div class="player-identity">
+                <div id="PreviewMyAvatarSlot"></div>
+                <div class="player-name" id="PreviewMyName">You</div>
+              </div>
+              <div class="clock-box" id="PreviewBottomClock">Unlimited</div>
+            </div>
+          </div>
+
+          <div class="play-setup-panel">
+            <div class="setup-mode-tabs desktop-only" id="SetupModeTabs">
+              <button class="smtab active" data-play-mode="online" data-i18n="ModeOnline">Online</button>
+              <button class="smtab" data-play-mode="bots" data-i18n="ModeBot">Bots</button>
+              <button class="smtab" data-play-mode="room" data-i18n="PrivateRoomTitle">Room</button>
+              <button class="smtab" data-play-mode="local" data-i18n="ModeLocal">Local</button>
+            </div>
+
+            <div class="setup-group">
+              <span class="setup-label" data-i18n="LayoutLabel">Starting Layout</span>
+              <div class="segmented full" id="LayoutSegmented">
+                <button type="button" class="seg-btn active" data-layout="classic" data-i18n="LayoutClassic">Classic</button>
+                <button type="button" class="seg-btn" data-layout="belgian_daisy" data-i18n="LayoutBelgian">Belgian</button>
+                <button type="button" class="seg-btn" data-layout="german_daisy" data-i18n="LayoutGerman">German</button>
+              </div>
+            </div>
+
+            <div class="setup-group" id="TimeControlGroup">
+              <span class="setup-label" data-i18n="TimeLabel">Time Control</span>
+              <div class="segmented full" id="TimeSegmented">
+                <button type="button" class="seg-btn active" data-time="0" data-i18n="Unlimited">Unlimited</button>
+                <button type="button" class="seg-btn" data-time="180" data-i18n="Chip3m">3 min</button>
+                <button type="button" class="seg-btn" data-time="300" data-i18n="Chip5m">5 min</button>
+                <button type="button" class="seg-btn" data-time="600" data-i18n="Chip10m">10 min</button>
+              </div>
+            </div>
+
+            <div class="setup-pane" id="PaneOnline">
+              <button class="action-btn primary" id="BtnQuickMatch">
+                <span class="action-svg"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+                <span class="action-text">
+                  <strong data-i18n="StartGame">Start Game</strong>
+                  <span data-i18n="OnlinePlaySub">Match with a random opponent</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="setup-pane hidden" id="PaneBots">
+              <div class="bot-cards-list">
+                <button type="button" class="bot-profile-card" data-bot="easy">
+                  <div data-bot-av="easy"></div>
+                  <div class="bot-meta">
+                    <strong><span data-i18n="BotNameEasy">Alex</span> <span class="elo-tag">600</span></strong>
+                    <span data-i18n="BotEasyDesc">Relaxed and instructive pace</span>
+                  </div>
+                </button>
+                <button type="button" class="bot-profile-card active" data-bot="medium">
+                  <div data-bot-av="medium"></div>
+                  <div class="bot-meta">
+                    <strong><span data-i18n="BotNameMedium">Liam</span> <span class="elo-tag">1100</span></strong>
+                    <span data-i18n="BotMediumDesc">Balanced club level</span>
+                  </div>
+                </button>
+                <button type="button" class="bot-profile-card" data-bot="hard">
+                  <div data-bot-av="hard"></div>
+                  <div class="bot-meta">
+                    <strong><span data-i18n="BotNameHard">Master Kai</span> <span class="elo-tag">1650</span></strong>
+                    <span data-i18n="BotHardDesc">Aggressive Sumito tactics</span>
+                  </div>
+                </button>
+              </div>
+              <button class="action-btn primary" id="BtnPlayBot">
+                <span class="action-svg"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></span>
+                <span class="action-text">
+                  <strong data-i18n="PlayWithBot">Play vs Bot</strong>
+                  <span id="SelectedBotLabel">Liam (1100)</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="setup-pane hidden" id="PaneRoom">
+              <button class="action-btn primary" id="BtnCreateRoom">
+                <span class="action-svg"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg></span>
+                <span class="action-text">
+                  <strong data-i18n="CreateRoom">Create Room</strong>
+                  <span data-i18n="CreateRoomSub">Generate an invite code</span>
+                </span>
+              </button>
+              <button class="action-btn" id="BtnOpenJoinDialog">
+                <span class="action-svg"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg></span>
+                <span class="action-text">
+                  <strong data-i18n="JoinRoom">Join Room</strong>
+                  <span data-i18n="JoinRoomSub">Enter a 6-character room code</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="setup-pane hidden" id="PaneLocal">
+              <button class="action-btn primary" id="BtnPlayLocal">
+                <span class="action-svg"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                <span class="action-text">
+                  <strong data-i18n="StartGame">Start Game</strong>
+                  <span data-i18n="LocalPlaySub">Two players on one screen</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewFriends">
+        <div class="page-container">
+          <div class="page-head">
+            <h2 data-i18n="NavFriends">Friends</h2>
+            <div class="page-head-actions">
+              <button class="btn-solid sm" id="BtnInviteFriendLink" data-i18n="InviteFriendBtn">Invite Friend</button>
+              <button class="btn-secondary" id="BtnRefreshFriends" data-i18n="Refresh">Refresh</button>
+            </div>
+          </div>
+          <div class="search-box-row">
+            <input type="text" id="InputFriendSearch" data-i18n-placeholder="SearchPlayersPlaceholder" autocomplete="off" />
+            <button class="btn-solid sm" id="BtnSearchUsers" data-i18n="Search">Search</button>
+          </div>
+          <div class="sub-section hidden" id="SearchResultsBlock">
+            <h4 data-i18n="FoundPlayers">Found Players</h4>
+            <div class="cards-stack" id="SearchResultsList"></div>
+          </div>
+          <div class="sub-section hidden" id="FriendRequestsBlock">
+            <h4 data-i18n="IncomingRequests">Incoming Requests</h4>
+            <div class="cards-stack" id="FriendRequestsList"></div>
+          </div>
+          <div class="sub-section" id="GroupsSection">
+            <div class="sub-section-head">
+              <h4 data-i18n="GroupsTitle">Groups (Max 3)</h4>
+              <button class="btn-secondary sm" id="BtnOpenCreateGroup" data-i18n="CreateGroupBtn">New Group</button>
+            </div>
+            <div class="cards-stack" id="GroupsList"></div>
+          </div>
+          <div class="sub-section">
+            <h4 data-i18n="MyFriends">My Friends</h4>
+            <div class="cards-stack" id="FriendsList"></div>
+          </div>
+          <div class="sub-section hidden" id="SuggestedPlayersBlock">
+            <h4 data-i18n="SuggestedPlayers">Suggested Players</h4>
+            <div class="cards-stack" id="SuggestedPlayersList"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewMessages">
+        <div class="dm-workspace" id="DmWorkspace">
+          <div class="dm-threads-col">
+            <div class="dm-col-head"><h3 data-i18n="MessagesTitle">Messages</h3></div>
+            <div class="dm-threads-list" id="DmThreadsList"></div>
+          </div>
+          <div class="dm-chat-col">
+            <div class="dm-chat-header">
+              <button class="act-back-btn mobile-only" id="BtnDmBack" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              </button>
+              <div id="DmPeerAvatar"></div>
+              <div class="dm-peer-meta">
+                <strong id="DmPeerName" data-i18n="SelectConversation">Select a conversation</strong>
+                <span id="DmPeerStatus"></span>
+              </div>
+              <button class="btn-solid sm hidden" id="BtnDmChallenge" data-i18n="InviteToMatch">Challenge</button>
+              <button class="btn-secondary sm hidden" id="BtnEditActiveGroup" data-i18n="EditGroupBtn">Edit Group</button>
+            </div>
+            <div class="dm-notify-prompt hidden" id="DmNotifyPrompt">
+              <span data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
+              <div class="dm-notify-actions">
+                <button type="button" class="btn-solid sm" id="BtnEnableChatNotify" data-i18n="EnableBtn">Enable</button>
+                <button type="button" class="btn-secondary sm" id="BtnDismissChatNotify" data-i18n="LaterBtn">Later</button>
+              </div>
+            </div>
+            <div class="dm-messages" id="DmMessagesBox">
+              <div class="empty-state" data-i18n="DmEmptyPlaceholder">You can chat with friends even outside games.</div>
+            </div>
+            <div class="dm-offline-banner hidden" id="DmOfflineBanner"></div>
+            <div class="img-preview-bar hidden" id="DmImagePreview">
+              <img class="img-preview-thumb" id="DmImagePreviewThumb" alt="" />
+              <span data-i18n="ImageReadyHint">Image ready to send</span>
+              <button type="button" class="icon-circle-btn sm" id="BtnClearDmImage" aria-label="Remove">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <form class="chat-form hidden" id="DmForm">
+              <button type="button" class="btn-attach" id="BtnAttachDmImage" data-i18n-title="AttachImageTitle">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </button>
+              <input type="file" id="DmImageFile" accept="image/*" hidden />
+              <input type="text" id="DmInput" maxlength="300" data-i18n-placeholder="WriteMessagePlaceholder" autocomplete="off" />
+              <button type="submit" class="btn-send" data-i18n="Send">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewHistory">
+        <div class="page-container">
+          <div class="page-head">
+            <h2 data-i18n="GameHistoryTitle">Game History</h2>
+            <button class="btn-secondary" id="BtnEditProfileHistory" data-i18n="EditProfile">Edit Profile</button>
+          </div>
+          <div class="stats-summary">
+            <div class="stat-card"><strong id="StatPlayed">0</strong><span data-i18n="Played">Played</span></div>
+            <div class="stat-card"><strong id="StatWon">0</strong><span data-i18n="Won">Won</span></div>
+            <div class="stat-card"><strong id="StatRate">%0</strong><span data-i18n="WinRate">Win Rate</span></div>
+          </div>
+          <div class="history-list" id="MatchHistoryList"></div>
+        </div>
+      </section>
+
+      <section class="view-section hidden" id="ViewSettings">
+        <div class="page-container">
+          <div class="page-head"><h2 data-i18n="SettingsTitle">Settings</h2></div>
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="ProfileAndPhoto">Profile &amp; Photo</strong>
+                <span id="SettingsUsernameLabel">Not set</span>
+              </div>
+              <button class="btn-secondary" id="BtnSettingsProfile" data-i18n="Edit">Edit</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="LanguageSetting">Language</strong>
+                <span data-i18n="LanguageDesc">English or Turkish</span>
+              </div>
+              <select class="lang-select" id="LanguageSelect">
+                <option value="en">English</option>
+                <option value="tr">Türkçe</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="AppearanceTheme">Theme</strong>
+                <span data-i18n="ThemeDesc">Dark or light surface</span>
+              </div>
+              <button class="btn-secondary" id="BtnToggleTheme" data-i18n="ToggleTheme">Switch</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="SoundEffects">Sound Effects</strong>
+                <span data-i18n="SoundDesc">Marble slide and push audio</span>
+              </div>
+              <button class="btn-secondary" id="BtnToggleSound">On</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="NotificationsSetting">Notifications</strong>
+                <span data-i18n="NotificationsDesc">In-app &amp; desktop alerts for messages and invites</span>
+              </div>
+              <button class="btn-secondary" id="BtnToggleNotifications">Off</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="GameRulesTitle">Abalone Rules</strong>
+                <span data-i18n="RulesDesc">How to play Abalone</span>
+              </div>
+              <button class="btn-secondary" id="BtnSettingsRules" data-i18n="View">View</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="ServerUrlTitle">Server Address</strong>
+                <span data-i18n="ServerUrlDesc">P2P or custom Render server</span>
+              </div>
+              <button class="btn-secondary" id="BtnServerSettings" data-i18n="Configure">Configure</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong data-i18n="InstallAppTitle">Install App</strong>
+                <span data-i18n="InstallAppDesc">Add to device home screen</span>
+              </div>
+              <button class="btn-solid sm" id="BtnInstallPwaSettings" data-i18n="Install">Install</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="game-view hidden" id="GameView">
+        <div class="game-workspace">
+          <div class="game-board-col">
+            <div class="mobile-game-topbar">
+              <button class="mgtop-btn" id="BtnMobileBack" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              </button>
+              <div class="mgtop-title">
+                <img src="/icons/logo.svg" alt="" width="20" height="20" />
+                <span>Abalone</span>
+              </div>
+              <div class="mgtop-right">
+                <button class="mgtop-btn" id="BtnMobileRules" aria-label="Rules">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </button>
+                <button class="mgtop-signal" id="MobileSignalBadge">
+                  <span class="sig-bar b1"></span>
+                  <span class="sig-bar b2"></span>
+                  <span class="sig-bar b3"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="player-bar" id="TopPlayerBar">
+              <div class="player-identity">
+                <div id="TopAvatarSlot"></div>
+                <span class="marble-dot-mini" id="TopMarble"></span>
+                <div class="player-meta">
+                  <div class="player-name" id="TopName">Opponent</div>
+                  <div class="player-sub" id="TopSub">Waiting</div>
+                </div>
+                <button type="button" class="player-add-btn hidden" id="BtnAddTopPlayer"></button>
+              </div>
+              <div class="player-right">
+                <div class="captured-slots" id="TopCaptured"></div>
+                <div class="clock-box hidden" id="TopClock">05:00</div>
+              </div>
+            </div>
+
+            <div class="room-banner hidden" id="RoomBanner">
+              <span><span data-i18n="RoomCodeLabel">Room Code:</span> <strong id="BannerRoomCode">------</strong></span>
+              <div class="room-banner-actions">
+                <button class="chip-btn" id="BtnShareInvite" data-i18n="ShareInvite">Share</button>
+                <button class="chip-btn" id="BtnCopyInvite" data-i18n="CopyInvite">Copy Invite</button>
+              </div>
+            </div>
+
+            <div class="spectator-banner hidden" id="SpectatorBanner">
+              <span id="SpectatorBannerText"></span>
+            </div>
+
+            <div class="alert-banner hidden" id="AbandonBanner">
+              <span id="AbandonText"></span>
+            </div>
+
+            <div class="draw-banner hidden" id="DrawBanner">
+              <span data-i18n="DrawOfferBanner">Opponent offers a draw.</span>
+              <div class="draw-actions">
+                <button class="chip-btn active" id="BtnAcceptDraw" data-i18n="Accept">Accept</button>
+                <button class="chip-btn" id="BtnDeclineDraw" data-i18n="Decline">Decline</button>
+              </div>
+            </div>
+
+            <div class="board-wrap" id="BoardWrap">
+              <svg id="AbaloneBoard" viewBox="-242 -214 484 428" role="img" aria-label="Abalone Board"></svg>
+            </div>
+
+            <div class="player-bar" id="BottomPlayerBar">
+              <div class="player-identity">
+                <div id="BottomAvatarSlot"></div>
+                <span class="marble-dot-mini" id="BottomMarble"></span>
+                <div class="player-meta">
+                  <div class="player-name" id="BottomName">You</div>
+                  <div class="player-sub" id="BottomSub">Your turn</div>
+                </div>
+                <button type="button" class="player-add-btn hidden" id="BtnAddBottomPlayer"></button>
+              </div>
+              <div class="player-right">
+                <div class="captured-slots" id="BottomCaptured"></div>
+                <div class="clock-box hidden" id="BottomClock">05:00</div>
+              </div>
+            </div>
+
+            <div class="mobile-move-strip" id="MobileMoveStrip">
+              <span class="strip-empty" data-i18n="MovesShort">Moves</span>
+            </div>
+
+            <div class="mobile-game-nav">
+              <button class="mgnav-btn" id="BtnMobileOptions">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                <span data-i18n="Options">Options</span>
+              </button>
+              <button class="mgnav-btn" id="BtnMobileChat">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span data-i18n="ChatTab">Chat</span>
+                <span class="unread-dot hidden" id="MobileUnreadDot"></span>
+              </button>
+              <button class="mgnav-btn" id="BtnMobilePrev">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+                <span data-i18n="Prev">Back</span>
+              </button>
+              <button class="mgnav-btn" id="BtnMobileNext">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+                <span data-i18n="Next">Next</span>
+              </button>
+            </div>
+          </div>
+
+          <aside class="game-side-panel" id="GameSidePanel">
+            <div class="side-panel-header">
+              <button class="close-drawer-btn" id="BtnCloseDrawer" aria-label="Back">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              </button>
+              <div class="side-tabs">
+                <button class="side-tab active" data-side="chat"><span data-i18n="ChatTab">Chat</span> <span class="unread-dot hidden" id="SideUnreadDot"></span></button>
+                <button class="side-tab" data-side="moves" data-i18n="MovesTab">Moves</button>
+              </div>
+              <button class="pc-signal-pill" id="PcSignalBadge">
+                <span class="sig-bar b1"></span>
+                <span class="sig-bar b2"></span>
+                <span class="sig-bar b3"></span>
+              </button>
+            </div>
+
+            <div class="side-body" id="SideChatBody">
+              <div class="dm-notify-prompt hidden" id="RoomNotifyPrompt">
+                <span data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
+                <div class="dm-notify-actions">
+                  <button type="button" class="btn-solid sm" id="BtnEnableRoomNotify" data-i18n="EnableBtn">Enable</button>
+                  <button type="button" class="btn-secondary sm" id="BtnDismissRoomNotify" data-i18n="LaterBtn">Later</button>
+                </div>
+              </div>
+              <div class="chat-messages" id="ChatMessages"></div>
+              <div class="quick-phrases" id="QuickPhrases">
+                <button type="button" class="phrase-chip" data-i18n="QuickHello">Hello</button>
+                <button type="button" class="phrase-chip" data-i18n="QuickGoodLuck">Good luck!</button>
+                <button type="button" class="phrase-chip" data-i18n="QuickGoodMove">Nice move!</button>
+                <button type="button" class="phrase-chip" data-i18n="QuickThanks">Thanks</button>
+                <button type="button" class="phrase-chip" data-i18n="QuickGoodGame">Good game</button>
+              </div>
+              <div class="img-preview-bar hidden" id="RoomImagePreview">
+                <img class="img-preview-thumb" id="RoomImagePreviewThumb" alt="" />
+                <span data-i18n="ImageReadyHint">Image ready to send</span>
+                <button type="button" class="icon-circle-btn sm" id="BtnClearRoomImage" aria-label="Remove">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <form class="chat-form" id="ChatForm">
+                <button type="button" class="btn-attach" id="BtnAttachRoomImage" data-i18n-title="AttachImageTitle">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </button>
+                <input type="file" id="RoomImageFile" accept="image/*" hidden />
+                <input type="text" id="ChatInput" maxlength="220" data-i18n-placeholder="ChatInputPlaceholder" autocomplete="off" />
+                <button type="submit" class="btn-send" data-i18n="Send">Send</button>
+              </form>
+            </div>
+
+            <div class="side-body hidden" id="SideMovesBody">
+              <div class="moves-list" id="MovesList"></div>
+            </div>
+
+            <div class="move-nav-bar">
+              <button class="mnav-btn" id="BtnMoveFirst" aria-label="First">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="5" x2="6" y2="19"/><polyline points="18 19 10 12 18 5"/></svg>
+              </button>
+              <button class="mnav-btn" id="BtnMovePrev" aria-label="Previous">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button class="mnav-btn" id="BtnMoveNext" aria-label="Next">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <button class="mnav-btn" id="BtnMoveLast" aria-label="Live">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="5" x2="18" y2="19"/><polyline points="6 19 14 12 6 5"/></svg>
+              </button>
+              <button class="mnav-btn" id="BtnFlipBoard" aria-label="Flip">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              </button>
+            </div>
+
+            <div class="side-controls">
+              <button class="ctrl-btn hidden" id="BtnUndo" data-i18n="Undo">Undo</button>
+              <button class="ctrl-btn hidden" id="BtnRestartLocal" data-i18n="Restart">Restart</button>
+              <button class="ctrl-btn hidden" id="BtnOfferDraw" data-i18n="OfferDraw">Offer Draw</button>
+              <button class="ctrl-btn danger hidden" id="BtnResign" data-i18n="Resign">Resign</button>
+              <button class="ctrl-btn danger hidden" id="BtnEndLocal" data-i18n="EndGame">End Game</button>
+              <button class="ctrl-btn hidden" id="BtnExitFinished" data-i18n="Close">Close</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <nav class="bottom-nav" id="BottomNav">
+      <a class="bnav-item active" href="/" data-route="/">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span data-i18n="NavHome">Home</span>
+      </a>
+      <a class="bnav-item" href="/friends" data-route="/friends">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-i18n="NavFriends">Friends</span>
+        <span class="bnav-badge hidden" id="BnavFriendsBadge"></span>
+      </a>
+      <a class="bnav-item" href="/messages" data-route="/messages">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span data-i18n="ChatTab">Chat</span>
+        <span class="bnav-badge hidden" id="BnavMessagesBadge"></span>
+      </a>
+      <a class="bnav-item" href="/settings" data-route="/settings">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="NavSettings">Settings</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop hidden" id="MatchModal">
+    <div class="modal-card center">
+      <div class="spinner"></div>
+      <h3 data-i18n="FindingOpponent">Finding Opponent...</h3>
+      <p id="MatchWaitMeta"></p>
+      <div class="match-wait-actions">
+        <button class="btn-solid" id="BtnMatchInvite" data-i18n="Invite">Invite</button>
+        <div class="more-menu-wrap">
+          <button class="icon-circle-btn" id="BtnMatchMore" aria-label="More">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+          </button>
+          <div class="dropdown-menu hidden" id="MatchMoreMenu">
+            <button type="button" id="BtnMatchCreateRoom" data-i18n="CreatePrivateRoomOpt">Create Private Room</button>
+            <button type="button" class="danger" id="BtnCancelMatch" data-i18n="CancelSearchOpt">Cancel Search</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="JoinCodeModal">
+    <div class="modal-card">
+      <h3 data-i18n="JoinCodeTitle">Join Room</h3>
+      <p data-i18n="JoinCodeDesc">Enter the 6-character code shared by your friend.</p>
+      <input type="text" id="InputJoinCodeModal" maxlength="6" data-i18n-placeholder="JoinCodePlaceholder" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.14em;font-weight:700" />
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCancelJoinCode" data-i18n="Cancel">Cancel</button>
+        <button class="btn-solid" id="BtnConfirmJoinCode" data-i18n="Join">Join</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="ResignModal">
+    <div class="modal-card center">
+      <h3 id="ResignModalTitle">Resign Game</h3>
+      <p id="ResignModalDesc">Are you sure you want to resign?</p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCancelResign" data-i18n="Cancel">Cancel</button>
+        <button class="btn-danger" id="BtnConfirmResign">Yes, Resign</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="DrawConfirmModal">
+    <div class="modal-card center">
+      <h3 data-i18n="DrawTitle">Offer Draw</h3>
+      <p data-i18n="DrawDesc">Send a draw offer to your opponent?</p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCancelDrawOffer" data-i18n="Cancel">Cancel</button>
+        <button class="btn-solid" id="BtnConfirmDrawOffer" data-i18n="ConfirmDraw">Yes, Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop priority-modal hidden" id="RematchIncomingModal">
+    <div class="modal-card center">
+      <div id="RematchFromAvatar"></div>
+      <h3 data-i18n="RematchTitle">Rematch Offer</h3>
+      <p id="RematchIncomingDesc"></p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnDeclineGlobalRematch" data-i18n="Decline">Decline</button>
+        <button class="btn-solid" id="BtnAcceptGlobalRematch" data-i18n="Accept">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop priority-modal hidden" id="ChallengeIncomingModal">
+    <div class="modal-card center">
+      <div id="ChallengeFromAvatar"></div>
+      <h3 data-i18n="ChallengeTitle">Match Challenge</h3>
+      <p id="ChallengeIncomingDesc"></p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnDeclineChallenge" data-i18n="Decline">Decline</button>
+        <button class="btn-solid" id="BtnAcceptChallenge" data-i18n="Accept">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop priority-modal hidden" id="FriendInviteModal">
+    <div class="modal-card center">
+      <div id="FriendInviteAvatar"></div>
+      <h3 data-i18n="FriendInviteTitle">Friend Invite</h3>
+      <p id="FriendInviteDesc"></p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnDeclineFriendInvite" data-i18n="Cancel">Cancel</button>
+        <button class="btn-solid" id="BtnAcceptFriendInvite" data-i18n="AddFriendConfirm">Add Friend</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop priority-modal hidden" id="ConfirmActionModal">
+    <div class="modal-card center">
+      <h3 id="ConfirmActionTitle"></h3>
+      <p id="ConfirmActionDesc"></p>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnConfirmActionCancel" data-i18n="Cancel">Cancel</button>
+        <button class="btn-danger" id="BtnConfirmActionOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop priority-modal hidden" id="GroupModal">
+    <div class="modal-card">
+      <h3 id="GroupModalTitle">Create Group</h3>
+      <p id="GroupModalDesc"></p>
+      <div class="group-avatar-edit-row hidden" id="GroupAvatarRow">
+        <div id="GroupAvatarPreview"></div>
+        <div class="group-avatar-actions">
+          <label class="btn-secondary sm upload-inline-btn">
+            <input type="file" id="InputGroupAvatarFile" accept="image/*" hidden />
+            <span data-i18n="ChooseGroupPhoto">Choose Photo</span>
+          </label>
+          <button type="button" class="btn-secondary sm" id="BtnResetGroupAvatar" data-i18n="ResetGroupPhoto">Reset</button>
+        </div>
+      </div>
+      <input type="text" id="InputGroupName" maxlength="24" data-i18n-placeholder="GroupNamePlaceholder" autocomplete="off" />
+      <div class="group-pick-list" id="GroupModalList"></div>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCancelGroupModal" data-i18n="Cancel">Cancel</button>
+        <button class="btn-solid" id="BtnConfirmGroupModal" data-i18n="CreateGroupBtn">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="MobileOptionsModal">
+    <div class="modal-card options-sheet">
+      <h3 data-i18n="Options">Options</h3>
+      <div class="options-list">
+        <button class="option-item hidden" id="OptOfferDraw" data-i18n="OfferDraw">Offer Draw</button>
+        <button class="option-item danger hidden" id="OptResign" data-i18n="Resign">Resign</button>
+        <button class="option-item hidden" id="OptUndo" data-i18n="Undo">Undo</button>
+        <button class="option-item hidden" id="OptRestart" data-i18n="Restart">Restart</button>
+        <button class="option-item danger hidden" id="OptEndLocal" data-i18n="EndGame">End Game</button>
+        <button class="option-item" id="OptShowRules" data-i18n="GameRulesTitle">Abalone Rules</button>
+        <button class="option-item hidden" id="OptExit" data-i18n="Close">Close</button>
+      </div>
+      <button class="btn-outline" id="BtnCloseMobileOptions" data-i18n="Close">Close</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="WinModal">
+    <div class="modal-card center">
+      <h2 id="WinTitle">Game Over</h2>
+      <p id="WinDesc"></p>
+      <div class="win-rematch-status hidden" id="WinRematchStatus"></div>
+      <div class="modal-actions win-modal-actions">
+        <button class="btn-outline win-plus-btn" id="BtnWinNewGame" data-i18n-title="NewGameTitle" aria-label="New Game">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button class="btn-solid" id="BtnRematch" data-i18n="Rematch">Rematch</button>
+        <button class="btn-outline" id="BtnInspectBoard" data-i18n="InspectBoard">Inspect Board</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="RulesModal">
+    <div class="modal-card rules-modal-card">
+      <div class="modal-head-row">
+        <h3 data-i18n="GameRulesTitle">Abalone Rules</h3>
+        <button class="icon-circle-btn sm" id="BtnCloseRules" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="rules-modal-body">
+        <p data-i18n-html="Rule1"></p>
+        <p data-i18n-html="Rule2"></p>
+        <p data-i18n-html="Rule3"></p>
+        <p data-i18n-html="Rule4"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="ProfileModal">
+    <div class="modal-card">
+      <h3 data-i18n="ProfileModalTitle">Your Profile</h3>
+      <p data-i18n="ProfileModalDesc">Set your username and avatar.</p>
+      <div class="profile-preview-row">
+        <div class="profile-preview-left">
+          <div id="ProfileAvatarPreview"></div>
+          <span class="user-tag" id="ProfileTagPill">#0000</span>
+        </div>
+        <button type="button" class="btn-secondary sm" id="BtnResetAvatar" data-i18n="ResetPhoto">Use Letter Avatar</button>
+      </div>
+      <input type="text" id="InputUsername" maxlength="18" data-i18n-placeholder="UsernamePlaceholder" autocomplete="off" />
+      <div class="avatar-picker-label" data-i18n="ChooseAvatarLabel">Choose Avatar or Upload Photo</div>
+      <div class="avatar-picker-grid" id="AvatarPickerGrid"></div>
+      <label class="upload-avatar-btn">
+        <input type="file" id="InputAvatarFile" accept="image/*" hidden />
+        <span data-i18n="UploadPhoto">Choose Photo from Device</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCloseProfile" data-i18n="Cancel">Cancel</button>
+        <button class="btn-solid" id="BtnSaveUsername" data-i18n="Save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="ServerModal">
+    <div class="modal-card">
+      <h3 data-i18n="ServerUrlTitle">Server Address</h3>
+      <p data-i18n="ServerModalDesc">Default is P2P on static hosts, or enter your Render server URL.</p>
+      <input type="url" id="InputServerUrl" placeholder="https://abalone-xxxx.onrender.com" />
+      <div class="modal-actions">
+        <button class="btn-outline" id="BtnCloseServer" data-i18n="Close">Close</button>
+        <button class="btn-solid" id="BtnSaveServer" data-i18n="Save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-notice hidden" id="AppNotice" role="status">
+    <div class="notice-avatar" id="NoticeAvatar"></div>
+    <div class="notice-content">
+      <strong id="NoticeTitle"></strong>
+      <span id="NoticeBody"></span>
+    </div>
+    <button type="button" class="notice-close" id="BtnCloseNotice" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <div class="lightbox-backdrop hidden" id="ImageLightbox">
+    <button type="button" class="lightbox-close" id="BtnCloseLightbox" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <img class="lightbox-img" id="LightboxImg" alt="" />
+  </div>
+
+  <div class="toast hidden" id="Toast"></div>
+
+  <script src="/Scripts/Domain/AbaloneEngine.js"></script>
+  <script src="/Scripts/Domain/AbaloneBot.js"></script>
+  <script src="/Scripts/Infrastructure/StorageService.js"></script>
+  <script src="/Scripts/Infrastructure/I18nService.js"></script>
+  <script src="/Scripts/Infrastructure/SoundService.js"></script>
+  <script src="/Scripts/Infrastructure/NotificationService.js"></script>
+  <script src="/Scripts/Infrastructure/MediaService.js"></script>
+  <script src="/Scripts/Infrastructure/OnlineGateway.js"></script>
+  <script src="/Scripts/Application/SocialStore.js"></script>
+  <script src="/Scripts/Application/RouterService.js"></script>
+  <script src="/Scripts/Application/GameController.js"></script>
+  <script src="/Scripts/Presentation/BoardRenderer.js"></script>
+  <script src="/Scripts/Presentation/SocialView.js"></script>
+  <script src="/Scripts/Presentation/GameView.js"></script>
+  <script src="/Scripts/AppBootstrap.js"></script>
+</body>
+</html>

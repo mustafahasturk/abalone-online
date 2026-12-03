@@ -1,0 +1,1346 @@
+(function (Root) {
+  'use strict';
+
+  const Social = Root.AbaloneSocial;
+
+  class SocialView {
+    constructor(Store, I18n, Online, Router, GameCtrl, Media, Notify, Actions) {
+      this.Store = Store;
+      this.I18n = I18n;
+      this.Online = Online;
+      this.Router = Router;
+      this.Game = GameCtrl;
+      this.Media = Media;
+      this.Notify = Notify;
+      this.Actions = Actions;
+      this.ShowToast = Actions.ShowToast;
+      this.RequireProfile = Actions.RequireProfile;
+      this.OpenReplay = Actions.OpenReplay;
+      this.OpenLightbox = Actions.OpenLightbox;
+      this.ActiveDmPeerId = null;
+      this.ActiveThreadType = null;
+      this.ActiveGroupId = null;
+      this.GroupModalState = null;
+      this.TempGroupAvatar = '';
+      this.TempAvatar = this.Store.Avatar;
+      this.PendingProfileAction = null;
+      this.PendingDmImage = null;
+      this.ActiveUsers = [];
+      this.ActiveUsersTimer = null;
+
+      this.BindEvents();
+    }
+
+    ScheduleRefreshActiveUsers() {
+      clearTimeout(this.ActiveUsersTimer);
+      this.ActiveUsersTimer = setTimeout(() => {
+        this.RefreshActiveUsers();
+      }, 300);
+    }
+
+    RenderNameWithTag(Username, Tag, UserId) {
+      const ResolvedTag = Tag || (UserId ? Social.ComputeUserTag(UserId) : '');
+      const TagBadge = ResolvedTag ? ` <span class="user-tag">#${Social.EscapeHtml(ResolvedTag)}</span>` : '';
+      return `${Social.EscapeHtml(Username)}${TagBadge}`;
+    }
+
+    El(Id) {
+      return document.getElementById(Id);
+    }
+
+    UpdateBadges() {
+      const ReqCount = this.Store.FriendRequests.length;
+      const DmCount = this.Store.GetTotalUnreadDms();
+
+      this.El('NavFriendsBadge').textContent = ReqCount;
+      this.El('NavFriendsBadge').classList.toggle('hidden', ReqCount === 0);
+      this.El('BnavFriendsBadge').classList.toggle('hidden', ReqCount === 0);
+
+      this.El('NavMessagesBadge').textContent = DmCount;
+      this.El('NavMessagesBadge').classList.toggle('hidden', DmCount === 0);
+      this.El('BnavMessagesBadge').classList.toggle('hidden', DmCount === 0);
+    }
+
+    UpdateProfileUi() {
+      const Name = this.Store.Username || this.I18n.Translate('SetUsername');
+      this.El('HeaderUsername').textContent = Name;
+      this.El('HeaderElo').textContent = this.Store.Elo;
+      this.El('HomeUsername').textContent = Name;
+      this.El('HomeElo').textContent = this.Store.Elo;
+
+      if (this.El('PreviewMyName')) this.El('PreviewMyName').textContent = this.Store.Username || this.I18n.Translate('You');
+      if (this.El('SettingsUsernameLabel')) {
+        this.El('SettingsUsernameLabel').textContent = this.Store.Username
+          ? `${this.Store.Username} #${this.Store.Tag} (${this.Store.Elo})`
+          : this.I18n.Translate('NotSet');
+      }
+      if (this.El('ProfileTagPill')) {
+        this.El('ProfileTagPill').textContent = `#${this.Store.Tag}`;
+      }
+
+      this.El('SidebarAvatarSlot').innerHTML = Social.RenderAvatarHtml(this.Store.Avatar, Name, 'sm');
+      this.El('HomeAvatarSlot').innerHTML = Social.RenderAvatarHtml(this.Store.Avatar, Name, 'lg');
+      if (this.El('PreviewMyAvatarSlot')) {
+        this.El('PreviewMyAvatarSlot').innerHTML = Social.RenderAvatarHtml(this.Store.Avatar, Name, 'sm');
+      }
+
+      const Played = this.Store.Stats.Played || 0;
+      const Won = this.Store.Stats.Won || 0;
+      const Rate = Played > 0 ? Math.round((Won / Played) * 100) : 0;
+
+      this.El('DStatPlayed').textContent = Played;
+      this.El('DStatWon').textContent = Won;
+      this.El('DStatRate').textContent = `%${Rate}`;
+      this.El('DStatElo').textContent = this.Store.Elo;
+
+      this.El('StatPlayed').textContent = Played;
+      this.El('StatWon').textContent = Won;
+      this.El('StatRate').textContent = `%${Rate}`;
+    }
+
+    FormatStatusText(Status) {
+      if (Status === 'in_game') return this.I18n.Translate('StatusInGame');
+      if (Status === 'online') return this.I18n.Translate('StatusOnline');
+      return this.I18n.Translate('StatusOffline');
+    }
+
+    IsPlayingWithUser(UserId, RoomCode) {
+      if (this.Game.Mode !== 'online' || this.Game.IsSpectator || !this.Game.OnlineRoom) return false;
+      if (!this.Game.GameState || this.Game.GameState.Winner) return false;
+      const ActiveRoom = this.Game.OnlineRoom;
+      if (RoomCode && ActiveRoom.Code === RoomCode) return true;
+      const Black = ActiveRoom.Players[1];
+      const White = ActiveRoom.Players[2];
+      return Boolean((Black && Black.UserId === UserId) || (White && White.UserId === UserId));
+    }
+
+    RenderMatchActionButton(User) {
+      const SafeUid = Social.EscapeHtml(User.UserId);
+      const SafeName = Social.EscapeHtml(User.Username || '');
+      if (this.IsPlayingWithUser(User.UserId, User.RoomCode)) {
+        return `<button class="btn-secondary sm in-match-pill" data-in-my-match="${SafeUid}" data-peer-name="${SafeName}">${this.I18n.Translate('InMatchWithYou')}</button>`;
+      }
+      if (User.Status === 'in_game' && User.RoomCode) {
+        const SafeRoom = Social.EscapeHtml(User.RoomCode);
+        return `<button class="btn-solid sm" data-watch-room="${SafeRoom}" data-watch-user="${SafeUid}">${this.I18n.Translate('WatchBtn')}</button>`;
+      }
+      return `<button class="btn-solid sm" data-challenge="${SafeUid}">${this.I18n.Translate('ChallengeBtn')}</button>`;
+    }
+
+    RenderHomeDashboard() {
+      const FriendsBox = this.El('HomeFriendsList');
+      if (this.Store.Friends.length === 0) {
+        FriendsBox.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoFriendsYet')}</div>`;
+      } else {
+        FriendsBox.innerHTML = '';
+        const StatusOrder = (Status) => (Status === 'online' ? 0 : (Status === 'in_game' ? 1 : 2));
+        const Sorted = [...this.Store.Friends].sort((A, B) => StatusOrder(A.Status) - StatusOrder(B.Status));
+        Sorted.slice(0, 5).forEach((Friend) => {
+          const Row = document.createElement('div');
+          Row.className = 'friend-mini-row';
+          const StatusLabel = this.IsPlayingWithUser(Friend.UserId, Friend.RoomCode)
+            ? this.I18n.Translate('InMatchWithYou')
+            : this.FormatStatusText(Friend.Status);
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderAvatarHtml(Friend.Avatar, Friend.Username, 'sm')}
+              <div class="person-meta">
+                <strong>${this.RenderNameWithTag(Friend.Username, Friend.Tag, Friend.UserId)}</strong>
+                <span><span class="status-dot ${Friend.Status || 'offline'}" style="display:inline-block;margin-right:4px"></span>${StatusLabel} · ${Friend.Elo || 1000}</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn-secondary sm" data-dm="${Social.EscapeHtml(Friend.UserId)}">${this.I18n.Translate('MessageBtn')}</button>
+              ${this.RenderMatchActionButton(Friend)}
+            </div>
+          `;
+          FriendsBox.appendChild(Row);
+        });
+      }
+
+      this.RenderActivePlayers();
+      this.RenderMatchRows(this.El('HomeRecentList'), this.Store.MatchHistory.slice(0, 5));
+    }
+
+    RenderHistoryView() {
+      this.RenderMatchRows(this.El('MatchHistoryList'), this.Store.MatchHistory);
+    }
+
+    RenderMatchRows(Container, Items) {
+      if (!Container) return;
+      if (Items.length === 0) {
+        Container.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoMatchesYet')}</div>`;
+        return;
+      }
+      Container.innerHTML = '';
+      Items.forEach((Match) => {
+        const Card = document.createElement('div');
+        Card.className = 'match-row-card';
+        const ResultKey = Match.Result === 'win' ? 'WinResult' : (Match.Result === 'draw' ? 'DrawResult' : 'LossResult');
+        const EloDelta = Match.EloDelta ? ` (${Match.EloDelta > 0 ? '+' : ''}${Match.EloDelta})` : '';
+        const TimeLabel = Match.TimeControl > 0
+          ? this.I18n.Translate('MinShort', { Min: Math.floor(Match.TimeControl / 60) })
+          : this.I18n.Translate('Unlimited');
+        const ModeLabel = this.I18n.Translate(Match.ModeKey || 'ModeLocal');
+        const MovesLabel = this.I18n.Translate('MovesCount', { Count: Match.MoveCount || 0 });
+        const IsBotMatch = Match.BotDifficulty || (Match.OpponentAvatar && Match.OpponentAvatar.startsWith('bot:'));
+        const BotDiff = Match.BotDifficulty || (IsBotMatch ? Match.OpponentAvatar.split(':')[1] : null);
+        const DisplayOpponent = BotDiff
+          ? `${Social.GetBotName(BotDiff, this.I18n)} (${(Social.BotProfiles[BotDiff] || Social.BotProfiles.medium).Elo})`
+          : Match.Opponent;
+        const AvatarHtml = BotDiff
+          ? Social.RenderBotAvatarHtml(BotDiff, 'sm')
+          : Social.RenderAvatarHtml(Match.OpponentAvatar, DisplayOpponent, 'sm');
+
+        Card.innerHTML = `
+          <div class="person-cell">
+            ${AvatarHtml}
+            <div class="person-meta">
+              <strong>${Social.EscapeHtml(DisplayOpponent)}</strong>
+              <span>${ModeLabel} · ${TimeLabel} · ${MovesLabel} · ${Social.EscapeHtml(Match.DateLabel)}</span>
+            </div>
+          </div>
+          <span class="history-res ${Match.Result}">${this.I18n.Translate(ResultKey)}${EloDelta}</span>
+        `;
+        if (Array.isArray(Match.Snapshots) && Match.Snapshots.length > 0) {
+          Card.addEventListener('click', () => this.OpenReplay(Match));
+        }
+        Container.appendChild(Card);
+      });
+    }
+
+    async RefreshActiveUsers() {
+      if (this.Online.Mode !== 'socket') return;
+      const Res = await this.Online.GetActiveUsers();
+      if (Res && Res.Ok && Array.isArray(Res.Users)) {
+        this.ActiveUsers = Res.Users;
+        this.RenderActivePlayers();
+      }
+    }
+
+    RenderActivePlayers() {
+      const FriendIds = new Set(this.Store.Friends.map((F) => F.UserId));
+      const VisibleUsers = this.ActiveUsers.filter((U) => U.UserId && U.UserId !== this.Store.UserId);
+      const HomeBox = this.El('HomeActivePlayersList');
+      if (HomeBox) {
+        if (VisibleUsers.length === 0) {
+          HomeBox.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoActivePlayers')}</div>`;
+        } else {
+          HomeBox.innerHTML = '';
+          VisibleUsers.slice(0, 5).forEach((User) => {
+            const IsFriend = FriendIds.has(User.UserId);
+            const Row = document.createElement('div');
+            Row.className = 'friend-mini-row';
+            const SafeUid = Social.EscapeHtml(User.UserId);
+            Row.innerHTML = `
+              <div class="person-cell">
+                ${Social.RenderAvatarHtml(User.Avatar, User.Username, 'sm')}
+                <div class="person-meta">
+                  <strong>${this.RenderNameWithTag(User.Username, User.Tag, User.UserId)}</strong>
+                  <span><span class="status-dot ${User.Status || 'online'}" style="display:inline-block;margin-right:4px"></span>${this.FormatStatusText(User.Status)} · ${User.Elo || 1000}</span>
+                </div>
+              </div>
+              <div class="row-actions">
+                ${IsFriend ? '' : `<button class="btn-secondary sm" data-add-user="${SafeUid}">${this.I18n.Translate('AddBtn')}</button>`}
+                ${this.RenderMatchActionButton(User)}
+              </div>
+            `;
+            HomeBox.appendChild(Row);
+          });
+        }
+      }
+
+      const SuggestedBlock = this.El('SuggestedPlayersBlock');
+      const SuggestedBox = this.El('SuggestedPlayersList');
+      if (SuggestedBlock && SuggestedBox) {
+        const Suggestions = VisibleUsers.filter((U) => !FriendIds.has(U.UserId));
+        SuggestedBlock.classList.toggle('hidden', Suggestions.length === 0);
+        SuggestedBox.innerHTML = '';
+        Suggestions.slice(0, 8).forEach((User) => {
+          const Row = document.createElement('div');
+          Row.className = 'friend-mini-row';
+          const SafeUid = Social.EscapeHtml(User.UserId);
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderAvatarHtml(User.Avatar, User.Username, 'sm')}
+              <div class="person-meta">
+                <strong>${this.RenderNameWithTag(User.Username, User.Tag, User.UserId)}</strong>
+                <span><span class="status-dot ${User.Status || 'online'}" style="display:inline-block;margin-right:4px"></span>${this.FormatStatusText(User.Status)} · ${User.Elo || 1000}</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn-secondary sm" data-add-user="${SafeUid}">${this.I18n.Translate('AddBtn')}</button>
+              ${this.RenderMatchActionButton(User)}
+            </div>
+          `;
+          SuggestedBox.appendChild(Row);
+        });
+      }
+    }
+
+    async RefreshFriendsStatuses() {
+      this.RefreshActiveUsers();
+      if (this.Online.Mode !== 'socket' || this.Store.Friends.length === 0) return;
+      const Ids = this.Store.Friends.map((F) => F.UserId);
+      const Res = await this.Online.GetUsersStatus(Ids);
+      if (Res && Res.Ok) {
+        this.Store.Friends.forEach((Friend) => {
+          if (Res.Statuses[Friend.UserId]) Object.assign(Friend, Res.Statuses[Friend.UserId]);
+          else Friend.Status = 'offline';
+        });
+        this.Store.SaveFriends();
+        this.RenderFriendsView();
+        this.RenderHomeDashboard();
+      }
+    }
+
+    RenderFriendsView() {
+      const ReqBlock = this.El('FriendRequestsBlock');
+      const ReqList = this.El('FriendRequestsList');
+      ReqBlock.classList.toggle('hidden', this.Store.FriendRequests.length === 0);
+      ReqList.innerHTML = '';
+
+      this.Store.FriendRequests.forEach((User) => {
+        const Row = document.createElement('div');
+        Row.className = 'friend-mini-row';
+        const SafeUid = Social.EscapeHtml(User.UserId);
+        Row.innerHTML = `
+          <div class="person-cell">
+            ${Social.RenderAvatarHtml(User.Avatar, User.Username, 'sm')}
+            <div class="person-meta"><strong>${this.RenderNameWithTag(User.Username, User.Tag, User.UserId)}</strong><span>${User.Elo || 1000}</span></div>
+          </div>
+          <div class="row-actions">
+            <button class="btn-solid sm" data-req-acc="${SafeUid}">${this.I18n.Translate('Accept')}</button>
+            <button class="btn-secondary sm" data-req-dec="${SafeUid}">${this.I18n.Translate('Decline')}</button>
+          </div>
+        `;
+        ReqList.appendChild(Row);
+      });
+
+      this.RenderActivePlayers();
+      this.RenderGroupsSection();
+
+      const ListBox = this.El('FriendsList');
+      if (this.Store.Friends.length === 0) {
+        ListBox.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoFriendsLong')}</div>`;
+        return;
+      }
+      ListBox.innerHTML = '';
+      const MoreLabel = Social.EscapeHtml(this.I18n.Translate('MoreActionsTitle'));
+      this.Store.Friends.forEach((Friend) => {
+        const Row = document.createElement('div');
+        Row.className = 'friend-mini-row';
+        const SafeUid = Social.EscapeHtml(Friend.UserId);
+        const StatusLabel = this.IsPlayingWithUser(Friend.UserId, Friend.RoomCode)
+          ? this.I18n.Translate('InMatchWithYou')
+          : this.FormatStatusText(Friend.Status);
+        Row.innerHTML = `
+          <div class="person-cell">
+            ${Social.RenderAvatarHtml(Friend.Avatar, Friend.Username)}
+            <div class="person-meta">
+              <strong>${this.RenderNameWithTag(Friend.Username, Friend.Tag, Friend.UserId)}</strong>
+              <span><span class="status-dot ${Friend.Status || 'offline'}" style="display:inline-block;margin-right:4px"></span>${StatusLabel} · ${Friend.Elo || 1000}</span>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button class="btn-secondary sm" data-dm="${SafeUid}">${this.I18n.Translate('ChatBtn')}</button>
+            ${this.RenderMatchActionButton(Friend)}
+            <div class="row-menu-wrap">
+              <button type="button" class="row-menu-btn" data-row-menu-btn aria-label="${MoreLabel}" title="${MoreLabel}">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+              </button>
+              <div class="row-menu-popover hidden">
+                <button type="button" class="row-menu-item" data-add-to-group="${SafeUid}">${this.I18n.Translate('AddToGroupBtn')}</button>
+                <button type="button" class="row-menu-item danger" data-remove-friend="${SafeUid}">${this.I18n.Translate('RemoveBtn')}</button>
+              </div>
+            </div>
+          </div>
+        `;
+        ListBox.appendChild(Row);
+      });
+    }
+
+    RenderGroupsSection() {
+      const Box = this.El('GroupsList');
+      if (!Box) return;
+      if (this.Store.Groups.length === 0) {
+        Box.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoGroupsYet')}</div>`;
+        return;
+      }
+      Box.innerHTML = '';
+      const MoreLabel = Social.EscapeHtml(this.I18n.Translate('MoreActionsTitle'));
+      this.Store.Groups.forEach((Group) => {
+        const Row = document.createElement('div');
+        Row.className = 'friend-mini-row';
+        const SafeGid = Social.EscapeHtml(Group.GroupId);
+        const Members = Array.isArray(Group.Members) ? Group.Members : [];
+        const NamesList = Members.map((M) => M.Username).join(', ');
+        const CanAdd = Members.length < 3;
+        Row.innerHTML = `
+          <div class="person-cell">
+            ${Social.RenderGroupAvatarHtml(Group.Avatar)}
+            <div class="person-meta">
+              <strong>${Social.EscapeHtml(Group.Name)}<span class="group-count-pill">${Members.length}/3</span></strong>
+              <span>${Social.EscapeHtml(NamesList)}</span>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button class="btn-secondary sm" data-group-chat="${SafeGid}">${this.I18n.Translate('ChatBtn')}</button>
+            <div class="row-menu-wrap">
+              <button type="button" class="row-menu-btn" data-row-menu-btn aria-label="${MoreLabel}" title="${MoreLabel}">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+              </button>
+              <div class="row-menu-popover hidden">
+                <button type="button" class="row-menu-item" data-group-edit="${SafeGid}">${this.I18n.Translate('EditGroupBtn')}</button>
+                ${CanAdd ? `<button type="button" class="row-menu-item" data-group-add="${SafeGid}">${this.I18n.Translate('AddMemberBtn')}</button>` : ''}
+                <button type="button" class="row-menu-item danger" data-group-leave="${SafeGid}">${this.I18n.Translate('LeaveGroupBtn')}</button>
+              </div>
+            </div>
+          </div>
+        `;
+        Box.appendChild(Row);
+      });
+    }
+
+    FormatLastMessagePreview(Messages, FallbackText) {
+      const Last = Messages.length ? Messages[Messages.length - 1] : null;
+      if (!Last) return FallbackText;
+      if (Last.ImageId) {
+        return Last.Text
+          ? `${this.I18n.Translate('PhotoLabel')}: ${Last.Text}`
+          : this.I18n.Translate('PhotoLabel');
+      }
+      return Last.Text || FallbackText;
+    }
+
+    RenderDmThreads() {
+      const List = this.El('DmThreadsList');
+      const Combined = [];
+
+      this.Store.Groups.forEach((Group) => {
+        const History = this.Store.GroupMessages[Group.GroupId] || [];
+        const LastTs = History.length ? History[History.length - 1].Timestamp : (Group.UpdatedAt || Group.CreatedAt || 0);
+        Combined.push({ Type: 'group', Group, History, LastTs });
+      });
+
+      this.Store.GetSortedThreads().forEach((Friend) => {
+        const History = this.Store.DirectMessages[Friend.UserId] || [];
+        const LastTs = History.length ? History[History.length - 1].Timestamp : 0;
+        Combined.push({ Type: 'dm', Friend, History, LastTs });
+      });
+
+      Combined.sort((A, B) => B.LastTs - A.LastTs);
+
+      if (Combined.length === 0) {
+        List.innerHTML = `<div class="empty-state">${this.I18n.Translate('DmEmptyThreads')}</div>`;
+        return;
+      }
+      List.innerHTML = '';
+
+      Combined.forEach((Entry) => {
+        const Btn = document.createElement('button');
+        Btn.type = 'button';
+        if (Entry.Type === 'group') {
+          const Group = Entry.Group;
+          const Unread = this.Store.UnreadGroupMsgs[Group.GroupId] || 0;
+          const Count = Array.isArray(Group.Members) ? Group.Members.length : 2;
+          const Fallback = this.I18n.Translate('MembersCount', { Count });
+          const Preview = this.FormatLastMessagePreview(Entry.History, Fallback);
+          const IsActive = this.ActiveThreadType === 'group' && this.ActiveGroupId === Group.GroupId;
+          Btn.className = 'dm-thread-item' + (IsActive ? ' active' : '');
+          Btn.innerHTML = `
+            ${Social.RenderGroupAvatarHtml(Group.Avatar, 'sm')}
+            <div class="person-meta" style="flex:1">
+              <strong>${Social.EscapeHtml(Group.Name)}<span class="group-count-pill">${Count}/3</span></strong>
+              <span>${Social.EscapeHtml(Preview)}</span>
+            </div>
+            ${Unread > 0 ? `<span class="nav-badge">${Unread}</span>` : ''}
+          `;
+          Btn.addEventListener('click', () => this.OpenGroupChat(Group.GroupId));
+        } else {
+          const Friend = Entry.Friend;
+          const Unread = this.Store.UnreadDms[Friend.UserId] || 0;
+          const Preview = this.FormatLastMessagePreview(Entry.History, this.FormatStatusText(Friend.Status));
+          const IsActive = this.ActiveThreadType !== 'group' && this.ActiveDmPeerId === Friend.UserId;
+          Btn.className = 'dm-thread-item' + (IsActive ? ' active' : '');
+          Btn.innerHTML = `
+            ${Social.RenderAvatarHtml(Friend.Avatar, Friend.Username, 'sm')}
+            <div class="person-meta" style="flex:1">
+              <strong>${Social.EscapeHtml(Friend.Username)}</strong>
+              <span><span class="status-dot ${Friend.Status || 'offline'}" style="display:inline-block;margin-right:4px"></span>${Social.EscapeHtml(Preview)}</span>
+            </div>
+            ${Unread > 0 ? `<span class="nav-badge">${Unread}</span>` : ''}
+          `;
+          Btn.addEventListener('click', () => this.OpenDmWith(Friend.UserId));
+        }
+        List.appendChild(Btn);
+      });
+    }
+
+    UpdateDmHeaderStatus(PeerId) {
+      const Friend = this.Store.Friends.find((Item) => Item.UserId === PeerId);
+      if (!Friend) return;
+      this.El('DmPeerAvatar').innerHTML = Social.RenderAvatarHtml(Friend.Avatar, Friend.Username, 'sm');
+      this.El('DmPeerName').textContent = Friend.Username;
+      this.El('DmPeerStatus').textContent = this.FormatStatusText(Friend.Status);
+
+      const OfflineBanner = this.El('DmOfflineBanner');
+      if (OfflineBanner) {
+        const IsOffline = !Friend.Status || Friend.Status === 'offline';
+        OfflineBanner.classList.toggle('hidden', !IsOffline);
+        if (IsOffline) {
+          OfflineBanner.textContent = this.I18n.Translate('DmOfflineBanner', { Name: Friend.Username });
+        }
+      }
+    }
+
+    UpdateChatNotifyPrompt() {
+      const PromptBar = this.El('DmNotifyPrompt');
+      if (!PromptBar || !this.Notify) return;
+      PromptBar.classList.toggle('hidden', !this.Notify.ShouldShowChatPrompt());
+    }
+
+    ResetDmPane() {
+      this.ActiveDmPeerId = null;
+      this.ActiveThreadType = null;
+      this.ActiveGroupId = null;
+      if (this.El('DmWorkspace')) this.El('DmWorkspace').classList.remove('chat-open');
+      this.ClearPendingDmImage();
+      if (this.El('BtnDmChallenge')) this.El('BtnDmChallenge').classList.add('hidden');
+      if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.add('hidden');
+      if (this.El('DmForm')) this.El('DmForm').classList.add('hidden');
+      if (this.El('DmOfflineBanner')) this.El('DmOfflineBanner').classList.add('hidden');
+      if (this.El('DmPeerAvatar')) this.El('DmPeerAvatar').innerHTML = '';
+      if (this.El('DmPeerName')) this.El('DmPeerName').textContent = this.I18n.Translate('SelectConversation');
+      if (this.El('DmPeerStatus')) this.El('DmPeerStatus').textContent = '';
+      if (this.El('DmMessagesBox')) {
+        this.El('DmMessagesBox').innerHTML = `<div class="empty-state">${this.I18n.Translate('DmEmptyPlaceholder')}</div>`;
+      }
+    }
+
+    OpenDmWith(PeerId) {
+      this.ActiveThreadType = 'dm';
+      this.ActiveGroupId = null;
+      this.ActiveDmPeerId = PeerId;
+      this.Store.ClearUnreadDm(PeerId);
+      this.UpdateBadges();
+      this.Router.Navigate('/messages');
+      this.El('DmWorkspace').classList.add('chat-open');
+      this.UpdateChatNotifyPrompt();
+      this.RenderDmThreads();
+      this.RenderDmConversation(PeerId);
+    }
+
+    OpenGroupChat(GroupId) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group) return;
+      this.ActiveThreadType = 'group';
+      this.ActiveGroupId = GroupId;
+      this.ActiveDmPeerId = null;
+      this.Store.ClearUnreadGroup(GroupId);
+      this.UpdateBadges();
+      this.Router.Navigate('/messages');
+      this.El('DmWorkspace').classList.add('chat-open');
+      this.UpdateChatNotifyPrompt();
+      this.RenderDmThreads();
+      this.RenderGroupConversation(GroupId);
+    }
+
+    RenderMessagesList(Box, Messages, IsGroup) {
+      if (Messages.length === 0) {
+        Box.innerHTML = `<div class="empty-state">${this.I18n.Translate('DmSayHello')}</div>`;
+        return;
+      }
+      Box.innerHTML = '';
+      Messages.forEach((Msg) => {
+        const Bubble = document.createElement('div');
+        Bubble.className = `dm-bubble ${Msg.FromMe ? 'me' : 'them'}`;
+
+        if (IsGroup && !Msg.FromMe && Msg.FromUsername) {
+          const SenderEl = document.createElement('div');
+          SenderEl.className = 'dm-bubble-sender';
+          SenderEl.textContent = Msg.FromTag ? `${Msg.FromUsername} #${Msg.FromTag}` : Msg.FromUsername;
+          Bubble.appendChild(SenderEl);
+        }
+
+        if (Msg.ImageId && this.Media) {
+          const ImgWrap = document.createElement('div');
+          ImgWrap.className = 'dm-img-wrap';
+          Bubble.appendChild(ImgWrap);
+          this.Media.GetImage(Msg.ImageId).then((DataUrl) => {
+            if (DataUrl) {
+              const ImgEl = document.createElement('img');
+              ImgEl.className = 'dm-img';
+              ImgEl.src = DataUrl;
+              ImgEl.alt = this.I18n.Translate('PhotoLabel');
+              ImgEl.addEventListener('click', () => {
+                if (typeof this.OpenLightbox === 'function') this.OpenLightbox(DataUrl);
+              });
+              ImgEl.onload = () => { Box.scrollTop = Box.scrollHeight; };
+              ImgWrap.appendChild(ImgEl);
+            } else {
+              const Fallback = document.createElement('span');
+              Fallback.className = 'dm-img-expired';
+              Fallback.textContent = this.I18n.Translate('ImageExpiredLocal');
+              ImgWrap.appendChild(Fallback);
+            }
+          });
+        }
+
+        if (Msg.Text) {
+          const TextSpan = document.createElement('div');
+          TextSpan.textContent = Msg.Text;
+          Bubble.appendChild(TextSpan);
+        }
+
+        const Meta = document.createElement('div');
+        Meta.className = 'dm-bubble-meta';
+        const TimeStr = Msg.Timestamp
+          ? new Date(Msg.Timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '';
+        if (!IsGroup && Msg.FromMe) {
+          const StatusLabel = Msg.Status === 'queued'
+            ? this.I18n.Translate('DmStatusQueued')
+            : this.I18n.Translate('DmStatusSent');
+          Meta.textContent = `${TimeStr} · ${StatusLabel}`;
+        } else {
+          Meta.textContent = TimeStr;
+        }
+        Bubble.appendChild(Meta);
+
+        Box.appendChild(Bubble);
+      });
+      Box.scrollTop = Box.scrollHeight;
+    }
+
+    RenderDmConversation(PeerId) {
+      this.UpdateDmHeaderStatus(PeerId);
+      this.El('BtnDmChallenge').classList.remove('hidden');
+      if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.add('hidden');
+      this.El('DmForm').classList.remove('hidden');
+      const Box = this.El('DmMessagesBox');
+      this.RenderMessagesList(Box, this.Store.DirectMessages[PeerId] || [], false);
+    }
+
+    RenderGroupConversation(GroupId) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group) {
+        this.ResetDmPane();
+        return;
+      }
+      const Members = Array.isArray(Group.Members) ? Group.Members : [];
+      this.El('DmPeerAvatar').innerHTML = Social.RenderGroupAvatarHtml(Group.Avatar, 'sm');
+      this.El('DmPeerName').textContent = Group.Name;
+      this.El('DmPeerStatus').textContent = `${Members.length}/3 · ${Members.map((M) => M.Username).join(', ')}`;
+      this.El('BtnDmChallenge').classList.add('hidden');
+      if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.remove('hidden');
+      if (this.El('DmOfflineBanner')) this.El('DmOfflineBanner').classList.add('hidden');
+      this.El('DmForm').classList.remove('hidden');
+      const Box = this.El('DmMessagesBox');
+      this.RenderMessagesList(Box, this.Store.GroupMessages[GroupId] || [], true);
+    }
+
+    UpdateGroupAvatarPreview() {
+      const Slot = this.El('GroupAvatarPreview');
+      if (Slot) Slot.innerHTML = Social.RenderGroupAvatarHtml(this.TempGroupAvatar, 'lg');
+    }
+
+    CloseAllRowMenus() {
+      document.querySelectorAll('.row-menu-popover').forEach((Menu) => Menu.classList.add('hidden'));
+    }
+
+    OpenCreateGroupModal(PreselectedIds = []) {
+      const Selected = new Set(PreselectedIds);
+      this.GroupModalState = { Mode: 'create' };
+      this.TempGroupAvatar = '';
+      this.El('GroupModalTitle').textContent = this.I18n.Translate('CreateGroupTitle');
+      this.El('GroupModalDesc').textContent = this.I18n.Translate('CreateGroupDesc');
+      if (this.El('GroupAvatarRow')) this.El('GroupAvatarRow').classList.remove('hidden');
+      if (this.El('InputGroupAvatarFile')) this.El('InputGroupAvatarFile').value = '';
+      this.UpdateGroupAvatarPreview();
+
+      const NameInput = this.El('InputGroupName');
+      NameInput.value = '';
+      NameInput.classList.remove('hidden');
+
+      const ConfirmBtn = this.El('BtnConfirmGroupModal');
+      ConfirmBtn.textContent = this.I18n.Translate('CreateGroupBtn');
+      ConfirmBtn.classList.remove('hidden');
+
+      const List = this.El('GroupModalList');
+      List.classList.remove('hidden');
+      List.innerHTML = '';
+
+      if (this.Store.Friends.length === 0) {
+        List.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoFriendsLong')}</div>`;
+      } else {
+        const SyncCheckboxLimits = () => {
+          const CheckedCount = List.querySelectorAll('input[type="checkbox"]:checked').length;
+          List.querySelectorAll('input[type="checkbox"]').forEach((Box) => {
+            Box.disabled = !Box.checked && CheckedCount >= 2;
+          });
+        };
+        this.Store.Friends.forEach((Friend) => {
+          const Row = document.createElement('label');
+          Row.className = 'group-pick-row';
+          const CheckedAttr = Selected.has(Friend.UserId) ? 'checked' : '';
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderAvatarHtml(Friend.Avatar, Friend.Username, 'sm')}
+              <div class="person-meta"><strong>${this.RenderNameWithTag(Friend.Username, Friend.Tag, Friend.UserId)}</strong></div>
+            </div>
+            <input type="checkbox" value="${Social.EscapeHtml(Friend.UserId)}" ${CheckedAttr} />
+          `;
+          Row.querySelector('input').addEventListener('change', SyncCheckboxLimits);
+          List.appendChild(Row);
+        });
+        SyncCheckboxLimits();
+      }
+
+      this.El('GroupModal').classList.remove('hidden');
+      NameInput.focus();
+    }
+
+    OpenEditGroupModal(GroupId) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group) return;
+      this.GroupModalState = { Mode: 'edit', GroupId };
+      this.TempGroupAvatar = Group.Avatar || '';
+      this.El('GroupModalTitle').textContent = this.I18n.Translate('EditGroupTitle');
+      this.El('GroupModalDesc').textContent = this.I18n.Translate('EditGroupDesc');
+      if (this.El('GroupAvatarRow')) this.El('GroupAvatarRow').classList.remove('hidden');
+      if (this.El('InputGroupAvatarFile')) this.El('InputGroupAvatarFile').value = '';
+      this.UpdateGroupAvatarPreview();
+
+      const NameInput = this.El('InputGroupName');
+      NameInput.value = Group.Name || '';
+      NameInput.classList.remove('hidden');
+
+      const List = this.El('GroupModalList');
+      List.classList.add('hidden');
+      List.innerHTML = '';
+
+      const ConfirmBtn = this.El('BtnConfirmGroupModal');
+      ConfirmBtn.textContent = this.I18n.Translate('Save');
+      ConfirmBtn.classList.remove('hidden');
+
+      this.El('GroupModal').classList.remove('hidden');
+      NameInput.focus();
+    }
+
+    OpenAddFriendToGroupModal(FriendId) {
+      const Friend = this.Store.Friends.find((F) => F.UserId === FriendId);
+      if (!Friend) return;
+      this.GroupModalState = { Mode: 'addToGroup', FriendId };
+      this.El('GroupModalTitle').textContent = this.I18n.Translate('AddToGroupTitle');
+      this.El('GroupModalDesc').textContent = this.I18n.Translate('AddToGroupDesc', { Name: Friend.Username });
+      if (this.El('GroupAvatarRow')) this.El('GroupAvatarRow').classList.add('hidden');
+      this.El('InputGroupName').classList.add('hidden');
+
+      const ConfirmBtn = this.El('BtnConfirmGroupModal');
+      ConfirmBtn.textContent = this.I18n.Translate('CreateNewGroupWith');
+      ConfirmBtn.classList.remove('hidden');
+
+      const List = this.El('GroupModalList');
+      List.classList.remove('hidden');
+      List.innerHTML = '';
+      const Eligible = this.Store.Groups.filter((G) =>
+        Array.isArray(G.Members) && G.Members.length < 3 && !G.Members.some((M) => M.UserId === FriendId)
+      );
+
+      if (Eligible.length === 0) {
+        List.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoEligibleGroups')}</div>`;
+      } else {
+        Eligible.forEach((Group) => {
+          const Row = document.createElement('div');
+          Row.className = 'group-pick-row';
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderGroupAvatarHtml(Group.Avatar, 'sm')}
+              <div class="person-meta">
+                <strong>${Social.EscapeHtml(Group.Name)} (${Group.Members.length}/3)</strong>
+                <span>${Social.EscapeHtml(Group.Members.map((M) => M.Username).join(', '))}</span>
+              </div>
+            </div>
+            <button type="button" class="btn-solid sm">${this.I18n.Translate('AddBtn')}</button>
+          `;
+          Row.querySelector('button').addEventListener('click', () => {
+            this.AddMemberToGroup(Group.GroupId, Friend);
+          });
+          List.appendChild(Row);
+        });
+      }
+
+      this.El('GroupModal').classList.remove('hidden');
+    }
+
+    OpenAddMemberToGroupModal(GroupId) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group) return;
+      const Members = Array.isArray(Group.Members) ? Group.Members : [];
+      if (Members.length >= 3) {
+        this.ShowToast(this.I18n.Translate('ErrGroupFull'));
+        return;
+      }
+
+      this.GroupModalState = { Mode: 'addMember', GroupId };
+      this.El('GroupModalTitle').textContent = this.I18n.Translate('AddMemberTitle');
+      this.El('GroupModalDesc').textContent = this.I18n.Translate('AddMemberDesc', { Count: Members.length });
+      if (this.El('GroupAvatarRow')) this.El('GroupAvatarRow').classList.add('hidden');
+      this.El('InputGroupName').classList.add('hidden');
+      this.El('BtnConfirmGroupModal').classList.add('hidden');
+
+      const MemberIds = new Set(Members.map((M) => M.UserId));
+      const EligibleFriends = this.Store.Friends.filter((F) => !MemberIds.has(F.UserId));
+      const List = this.El('GroupModalList');
+      List.classList.remove('hidden');
+      List.innerHTML = '';
+
+      if (EligibleFriends.length === 0) {
+        List.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoEligibleFriends')}</div>`;
+      } else {
+        EligibleFriends.forEach((Friend) => {
+          const Row = document.createElement('div');
+          Row.className = 'group-pick-row';
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderAvatarHtml(Friend.Avatar, Friend.Username, 'sm')}
+              <div class="person-meta"><strong>${this.RenderNameWithTag(Friend.Username, Friend.Tag, Friend.UserId)}</strong></div>
+            </div>
+            <button type="button" class="btn-solid sm">${this.I18n.Translate('AddBtn')}</button>
+          `;
+          Row.querySelector('button').addEventListener('click', () => {
+            this.AddMemberToGroup(GroupId, Friend);
+          });
+          List.appendChild(Row);
+        });
+      }
+
+      this.El('GroupModal').classList.remove('hidden');
+    }
+
+    async AddMemberToGroup(GroupId, Friend) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group || !Friend) return;
+      const Res = await this.Online.AddGroupMember(GroupId, Friend.UserId, Group, Friend);
+      if (Res && Res.Ok && Res.Group) {
+        this.Store.UpsertGroup(Res.Group);
+        this.El('GroupModal').classList.add('hidden');
+        this.RenderFriendsView();
+        this.RenderDmThreads();
+        if (this.ActiveThreadType === 'group' && this.ActiveGroupId === GroupId) {
+          this.RenderGroupConversation(GroupId);
+        }
+        this.ShowToast(this.I18n.Translate('GroupMemberAddedToast'));
+      } else {
+        this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'UserOffline'));
+      }
+    }
+
+    RenderAvatarPicker() {
+      const Grid = this.El('AvatarPickerGrid');
+      Grid.innerHTML = '';
+      const Name = this.El('InputUsername').value || this.Store.Username || 'A';
+      if (this.El('ProfileAvatarPreview')) {
+        this.El('ProfileAvatarPreview').innerHTML = Social.RenderAvatarHtml(this.TempAvatar, Name, 'lg');
+      }
+      Social.PresetColors.forEach((_, Index) => {
+        const Key = `preset:${Index}`;
+        const Btn = document.createElement('button');
+        Btn.type = 'button';
+        Btn.className = 'avatar-opt' + (this.TempAvatar === Key ? ' active' : '');
+        Btn.innerHTML = Social.RenderAvatarHtml(Key, Name);
+        Btn.addEventListener('click', () => {
+          this.TempAvatar = Key;
+          this.RenderAvatarPicker();
+        });
+        Grid.appendChild(Btn);
+      });
+    }
+
+    OpenProfileModal(AfterSaveAction = null) {
+      this.PendingProfileAction = AfterSaveAction;
+      this.El('InputUsername').value = this.Store.Username;
+      this.TempAvatar = this.Store.Avatar;
+      this.RenderAvatarPicker();
+      this.El('ProfileModal').classList.remove('hidden');
+      this.El('InputUsername').focus();
+    }
+
+    ClearPendingDmImage() {
+      this.PendingDmImage = null;
+      if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.add('hidden');
+      if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = '';
+      if (this.El('DmImageFile')) this.El('DmImageFile').value = '';
+    }
+
+    async AttachDmImageFile(FileObj) {
+      if (!FileObj || !this.Media) return;
+      try {
+        const DataUrl = await this.Media.CompressChatImage(FileObj);
+        this.PendingDmImage = DataUrl;
+        if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = DataUrl;
+        if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.remove('hidden');
+      } catch (_) {
+        this.ShowToast(this.I18n.Translate('ToastImageError'));
+      }
+    }
+
+    BindEvents() {
+      document.addEventListener('click', (Event) => {
+        const MenuBtn = Event.target.closest('[data-row-menu-btn]');
+        if (MenuBtn) {
+          Event.stopPropagation();
+          const Popover = MenuBtn.parentElement.querySelector('.row-menu-popover');
+          const WasHidden = Popover.classList.contains('hidden');
+          this.CloseAllRowMenus();
+          if (WasHidden) Popover.classList.remove('hidden');
+          return;
+        }
+
+        this.CloseAllRowMenus();
+
+        const GroupChatBtn = Event.target.closest('[data-group-chat]');
+        if (GroupChatBtn) return this.OpenGroupChat(GroupChatBtn.dataset.groupChat);
+
+        const GroupEditBtn = Event.target.closest('[data-group-edit]');
+        if (GroupEditBtn) {
+          return this.RequireProfile(() => this.OpenEditGroupModal(GroupEditBtn.dataset.groupEdit));
+        }
+
+        const AddToGroupBtn = Event.target.closest('[data-add-to-group]');
+        if (AddToGroupBtn) {
+          return this.RequireProfile(() => this.OpenAddFriendToGroupModal(AddToGroupBtn.dataset.addToGroup));
+        }
+
+        const GroupAddBtn = Event.target.closest('[data-group-add]');
+        if (GroupAddBtn) {
+          return this.RequireProfile(() => this.OpenAddMemberToGroupModal(GroupAddBtn.dataset.groupAdd));
+        }
+
+        const GroupLeaveBtn = Event.target.closest('[data-group-leave]');
+        if (GroupLeaveBtn) {
+          const GroupId = GroupLeaveBtn.dataset.groupLeave;
+          const Group = this.Store.GetGroup(GroupId);
+          if (!Group) return;
+          this.Actions.OpenConfirmAction({
+            Title: this.I18n.Translate('LeaveGroupTitle'),
+            Desc: this.I18n.Translate('LeaveGroupDesc', { Name: Group.Name }),
+            ConfirmText: this.I18n.Translate('ConfirmLeave'),
+            Danger: true,
+            OnConfirm: async () => {
+              await this.Online.LeaveGroup(GroupId, Group);
+              this.Store.DeleteGroup(GroupId);
+              if (this.ActiveThreadType === 'group' && this.ActiveGroupId === GroupId) {
+                this.ResetDmPane();
+              }
+              this.UpdateBadges();
+              this.RenderFriendsView();
+              this.RenderDmThreads();
+              this.ShowToast(this.I18n.Translate('GroupLeftToast'));
+            }
+          });
+          return;
+        }
+
+        const DmBtn = Event.target.closest('[data-dm]');
+        if (DmBtn) return this.OpenDmWith(DmBtn.dataset.dm);
+
+        const InMyMatchBtn = Event.target.closest('[data-in-my-match]');
+        if (InMyMatchBtn) {
+          const PeerName = InMyMatchBtn.dataset.peerName || '';
+          this.ShowToast(this.I18n.Translate('ToastAlreadyInMatchWithFriend', { Name: PeerName }));
+          if (typeof this.Actions.ReturnToActiveGame === 'function') {
+            this.Actions.ReturnToActiveGame();
+          }
+          return;
+        }
+
+        const WatchBtn = Event.target.closest('[data-watch-room]');
+        if (WatchBtn) {
+          if (typeof this.Actions.SpectateMatch === 'function') {
+            this.Actions.SpectateMatch(WatchBtn.dataset.watchRoom, WatchBtn.dataset.watchUser);
+          }
+          return;
+        }
+
+        const ChallengeBtn = Event.target.closest('[data-challenge]');
+        if (ChallengeBtn) {
+          const TargetId = ChallengeBtn.dataset.challenge;
+          return this.RequireProfile(async () => {
+            const Res = await this.Online.SendChallenge(TargetId, this.Game.Layout, this.Game.TimeControl);
+            if (Res.Ok) this.ShowToast(this.I18n.Translate('ToastChallengeSent'));
+            else this.ShowToast(this.I18n.TranslateError(Res.ErrorCode || 'UserOffline'));
+          });
+        }
+
+        const AccBtn = Event.target.closest('[data-req-acc]');
+        if (AccBtn) {
+          const Uid = AccBtn.dataset.reqAcc;
+          const ReqUser = this.Store.FriendRequests.find((R) => R.UserId === Uid);
+          if (ReqUser) this.Store.AddFriend({ ...ReqUser, Status: 'online' });
+          this.Store.RemoveFriendRequest(Uid);
+          this.UpdateBadges();
+          this.RenderFriendsView();
+          this.RenderHomeDashboard();
+          this.RenderDmThreads();
+          this.Online.RespondFriendRequest(Uid, true).then((Res) => {
+            if (Res && Res.Ok && Res.TargetStatus) {
+              this.Store.UpdateFriendStatus({ UserId: Uid, Status: Res.TargetStatus });
+            }
+            this.RefreshFriendsStatuses();
+            this.RenderDmThreads();
+          });
+          return;
+        }
+
+        const DecBtn = Event.target.closest('[data-req-dec]');
+        if (DecBtn) {
+          const Uid = DecBtn.dataset.reqDec;
+          this.Store.RemoveFriendRequest(Uid);
+          this.Online.RespondFriendRequest(Uid, false);
+          this.UpdateBadges();
+          this.RenderFriendsView();
+          return;
+        }
+
+        const RemoveBtn = Event.target.closest('[data-remove-friend]');
+        if (RemoveBtn) {
+          const Uid = RemoveBtn.dataset.removeFriend;
+          const Target = this.Store.Friends.find((F) => F.UserId === Uid);
+          const DisplayName = Target ? Target.Username : '';
+          this.Actions.OpenConfirmAction({
+            Title: this.I18n.Translate('RemoveFriendTitle'),
+            Desc: this.I18n.Translate('RemoveFriendDesc', { Name: DisplayName }),
+            ConfirmText: this.I18n.Translate('ConfirmRemove'),
+            Danger: true,
+            OnConfirm: () => {
+              this.Store.RemoveFriend(Uid);
+              this.Online.RemoveFriend(Uid);
+              if (this.ActiveDmPeerId === Uid) {
+                this.ResetDmPane();
+              }
+              this.UpdateBadges();
+              this.RenderFriendsView();
+              this.RenderHomeDashboard();
+              this.RenderDmThreads();
+              this.ShowToast(this.I18n.Translate('ToastFriendRemoved'));
+            }
+          });
+          return;
+        }
+
+        const AddBtn = Event.target.closest('[data-add-user]');
+        if (AddBtn) {
+          const Uid = AddBtn.dataset.addUser;
+          this.RequireProfile(async () => {
+            const Res = await this.Online.SendFriendRequest(Uid);
+            if (Res.Ok) this.ShowToast(this.I18n.Translate('ToastFriendReqSent'));
+            else this.ShowToast(this.I18n.TranslateError(Res.ErrorCode || 'UserOffline'));
+          });
+        }
+      });
+
+      if (this.El('BtnEditActiveGroup')) {
+        this.El('BtnEditActiveGroup').addEventListener('click', () => {
+          if (this.ActiveThreadType === 'group' && this.ActiveGroupId) {
+            this.RequireProfile(() => this.OpenEditGroupModal(this.ActiveGroupId));
+          }
+        });
+      }
+      if (this.El('BtnResetGroupAvatar')) {
+        this.El('BtnResetGroupAvatar').addEventListener('click', () => {
+          this.TempGroupAvatar = '';
+          this.UpdateGroupAvatarPreview();
+        });
+      }
+      if (this.El('InputGroupAvatarFile')) {
+        this.El('InputGroupAvatarFile').addEventListener('change', async (Ev) => {
+          const FileObj = Ev.target.files && Ev.target.files[0];
+          if (!FileObj) return;
+          try {
+            this.TempGroupAvatar = await Social.ResizeImageFile(FileObj);
+            this.UpdateGroupAvatarPreview();
+            this.ShowToast(this.I18n.Translate('ToastPhotoReady'));
+          } catch (_) {
+            this.ShowToast(this.I18n.Translate('ToastPhotoError'));
+          }
+        });
+      }
+
+      if (this.El('BtnOpenCreateGroup')) {
+        this.El('BtnOpenCreateGroup').addEventListener('click', () => {
+          this.RequireProfile(() => this.OpenCreateGroupModal());
+        });
+      }
+      if (this.El('BtnCancelGroupModal')) {
+        this.El('BtnCancelGroupModal').addEventListener('click', () => {
+          this.El('GroupModal').classList.add('hidden');
+          this.GroupModalState = null;
+        });
+      }
+      if (this.El('BtnConfirmGroupModal')) {
+        this.El('BtnConfirmGroupModal').addEventListener('click', async () => {
+          const State = this.GroupModalState;
+          if (!State) return;
+          if (State.Mode === 'addToGroup') {
+            this.OpenCreateGroupModal([State.FriendId]);
+            return;
+          }
+          if (State.Mode === 'edit') {
+            const Group = this.Store.GetGroup(State.GroupId);
+            if (!Group) return;
+            const NextName = this.El('InputGroupName').value.trim() || Group.Name;
+            const Res = await this.Online.UpdateGroup(State.GroupId, NextName, this.TempGroupAvatar, Group);
+            if (Res && Res.Ok && Res.Group) {
+              this.Store.UpsertGroup(Res.Group);
+              this.El('GroupModal').classList.add('hidden');
+              this.RenderFriendsView();
+              this.RenderDmThreads();
+              if (this.ActiveThreadType === 'group' && this.ActiveGroupId === State.GroupId) {
+                this.RenderGroupConversation(State.GroupId);
+              }
+              this.ShowToast(this.I18n.Translate('GroupUpdatedToast'));
+            } else {
+              this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'UserOffline'));
+            }
+            return;
+          }
+          if (State.Mode === 'create') {
+            const SelectedIds = [...this.El('GroupModalList').querySelectorAll('input[type="checkbox"]:checked')]
+              .map((Box) => Box.value)
+              .slice(0, 2);
+            if (SelectedIds.length === 0) {
+              this.ShowToast(this.I18n.Translate('ErrGroupMinMembers'));
+              return;
+            }
+            const Hints = {};
+            SelectedIds.forEach((Id) => {
+              const F = this.Store.Friends.find((Item) => Item.UserId === Id);
+              if (F) Hints[Id] = F;
+            });
+            const GroupName = this.El('InputGroupName').value.trim();
+            const Res = await this.Online.CreateGroup(GroupName, SelectedIds, Hints, this.TempGroupAvatar);
+            if (Res && Res.Ok && Res.Group) {
+              this.Store.UpsertGroup(Res.Group);
+              this.El('GroupModal').classList.add('hidden');
+              this.RenderFriendsView();
+              this.RenderDmThreads();
+              this.ShowToast(this.I18n.Translate('GroupCreatedToast'));
+            } else {
+              this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'UserOffline'));
+            }
+          }
+        });
+      }
+
+      this.El('BtnSearchUsers').addEventListener('click', async () => {
+        const Query = this.El('InputFriendSearch').value.trim();
+        const Res = await this.Online.SearchUsers(Query);
+        this.El('SearchResultsBlock').classList.remove('hidden');
+        const Box = this.El('SearchResultsList');
+
+        if (!Res.Ok || !Res.Users || Res.Users.length === 0) {
+          Box.innerHTML = `<div class="empty-state">${this.I18n.Translate('NoMatchingPlayers')}</div>`;
+          return;
+        }
+        Box.innerHTML = '';
+        Res.Users.forEach((User) => {
+          const IsFriend = this.Store.Friends.some((F) => F.UserId === User.UserId);
+          const Row = document.createElement('div');
+          Row.className = 'friend-mini-row';
+          const SafeUid = Social.EscapeHtml(User.UserId);
+          Row.innerHTML = `
+            <div class="person-cell">
+              ${Social.RenderAvatarHtml(User.Avatar, User.Username, 'sm')}
+              <div class="person-meta"><strong>${this.RenderNameWithTag(User.Username, User.Tag, User.UserId)}</strong><span>${User.Elo}</span></div>
+            </div>
+            ${IsFriend
+              ? `<span class="chip-btn active">${this.I18n.Translate('FriendBadge')}</span>`
+              : `<button class="btn-solid sm" data-add-user="${SafeUid}">${this.I18n.Translate('AddBtn')}</button>`}
+          `;
+          Box.appendChild(Row);
+        });
+      });
+
+      if (this.El('BtnInviteFriendLink')) {
+        this.El('BtnInviteFriendLink').addEventListener('click', () => {
+          this.RequireProfile(() => {
+            const Url = `${location.origin}/?invite=${encodeURIComponent(this.Store.UserId)}&name=${encodeURIComponent(this.Store.Username)}&tag=${encodeURIComponent(this.Store.Tag)}`;
+            this.Actions.ShareOrCopy({
+              Title: 'Abalone',
+              Text: this.I18n.Translate('FriendInviteDesc', { Name: `${this.Store.Username} #${this.Store.Tag}` }),
+              Url,
+              CopyToastKey: 'ToastFriendLinkCopied'
+            });
+          });
+        });
+      }
+
+      if (this.El('BtnEnableChatNotify')) {
+        this.El('BtnEnableChatNotify').addEventListener('click', async () => {
+          const Res = await this.Notify.ToggleDesktopNotifications();
+          this.UpdateChatNotifyPrompt();
+          if (this.El('BtnToggleNotifications')) {
+            this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
+          }
+          if (Res.Status === 'granted') {
+            this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
+          } else if (Res.Status === 'denied') {
+            this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
+          }
+        });
+      }
+
+      if (this.El('BtnDismissChatNotify')) {
+        this.El('BtnDismissChatNotify').addEventListener('click', () => {
+          this.Notify.DismissChatPrompt();
+          this.UpdateChatNotifyPrompt();
+        });
+      }
+
+      this.El('BtnRefreshFriends').addEventListener('click', () => this.RefreshFriendsStatuses());
+      this.El('BtnDmBack').addEventListener('click', () => this.El('DmWorkspace').classList.remove('chat-open'));
+
+      this.El('BtnDmChallenge').addEventListener('click', () => {
+        if (!this.ActiveDmPeerId) return;
+        this.RequireProfile(async () => {
+          const Res = await this.Online.SendChallenge(this.ActiveDmPeerId, this.Game.Layout, this.Game.TimeControl);
+          if (Res.Ok) this.ShowToast(this.I18n.Translate('ToastChallengeSent'));
+          else this.ShowToast(this.I18n.TranslateError(Res.ErrorCode || 'UserOffline'));
+        });
+      });
+
+      if (this.El('BtnAttachDmImage') && this.El('DmImageFile')) {
+        this.El('BtnAttachDmImage').addEventListener('click', () => this.El('DmImageFile').click());
+        this.El('DmImageFile').addEventListener('change', (Ev) => {
+          const FileObj = Ev.target.files && Ev.target.files[0];
+          if (FileObj) this.AttachDmImageFile(FileObj);
+        });
+      }
+      if (this.El('BtnClearDmImage')) {
+        this.El('BtnClearDmImage').addEventListener('click', () => this.ClearPendingDmImage());
+      }
+      this.El('DmInput').addEventListener('paste', (Ev) => {
+        const Items = Ev.clipboardData && Ev.clipboardData.items;
+        if (!Items) return;
+        for (const Item of Items) {
+          if (Item.type && Item.type.startsWith('image/')) {
+            const FileObj = Item.getAsFile();
+            if (FileObj) {
+              Ev.preventDefault();
+              this.AttachDmImageFile(FileObj);
+              break;
+            }
+          }
+        }
+      });
+
+      this.El('DmForm').addEventListener('submit', async (Ev) => {
+        Ev.preventDefault();
+        const IsGroup = this.ActiveThreadType === 'group';
+        const TargetId = IsGroup ? this.ActiveGroupId : this.ActiveDmPeerId;
+        const Text = this.El('DmInput').value.trim();
+        const Img = this.PendingDmImage;
+        if (!TargetId || (!Text && !Img)) return;
+
+        this.RequireProfile(async () => {
+          this.El('DmInput').value = '';
+          this.ClearPendingDmImage();
+          const Res = IsGroup
+            ? await this.Online.SendGroupMessage(TargetId, Text, Img, this.Store.GetGroup(TargetId))
+            : await this.Online.SendDirectMessage(TargetId, Text, Img);
+          if (Res.Ok) {
+            const Status = Res.Queued ? 'queued' : 'sent';
+            const MsgId = Res.Message && Res.Message.MsgId
+              ? Res.Message.MsgId
+              : ((IsGroup ? 'gm_' : 'dm_') + Date.now());
+            let ImageId = null;
+            if (Img && this.Media) {
+              ImageId = `img_${MsgId}`;
+              await this.Media.SaveImage(ImageId, Img);
+            }
+            if (IsGroup) {
+              this.Store.AppendGroupMessage(TargetId, {
+                MsgId,
+                FromMe: true,
+                FromUserId: this.Store.UserId,
+                FromUsername: this.Store.Username,
+                FromTag: this.Store.Tag,
+                Text,
+                ImageId,
+                Timestamp: (Res.Message && Res.Message.Timestamp) || Date.now()
+              });
+              this.RenderGroupConversation(TargetId);
+            } else {
+              this.Store.AppendDirectMessage(TargetId, true, Text, Date.now(), Status, MsgId, ImageId);
+              this.RenderDmConversation(TargetId);
+            }
+            this.RenderDmThreads();
+            if (!IsGroup && Res.Queued) this.ShowToast(this.I18n.Translate('ToastQueuedDm'));
+          } else {
+            if (Text) this.El('DmInput').value = Text;
+            if (Img) {
+              this.PendingDmImage = Img;
+              if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = Img;
+              if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.remove('hidden');
+            }
+            if (Res.ErrorCode === 'RateLimited' || Res.ErrorCode === 'InvalidImage') {
+              this.ShowToast(this.I18n.TranslateError(Res.ErrorCode));
+            } else {
+              this.ShowToast(this.I18n.Translate('DmSendOfflineError'));
+            }
+          }
+        });
+      });
+
+      this.El('InputUsername').addEventListener('input', () => {
+        this.RenderAvatarPicker();
+      });
+
+      if (this.El('BtnResetAvatar')) {
+        this.El('BtnResetAvatar').addEventListener('click', () => {
+          this.TempAvatar = 'preset:0';
+          this.RenderAvatarPicker();
+        });
+      }
+
+      this.El('InputAvatarFile').addEventListener('change', async (Ev) => {
+        const FileObj = Ev.target.files && Ev.target.files[0];
+        if (!FileObj) return;
+        try {
+          this.TempAvatar = await Social.ResizeImageFile(FileObj);
+          this.RenderAvatarPicker();
+          this.ShowToast(this.I18n.Translate('ToastPhotoReady'));
+        } catch (_) {
+          this.ShowToast(this.I18n.Translate('ToastPhotoError'));
+        }
+      });
+
+      this.El('BtnSaveUsername').addEventListener('click', () => {
+        const Clean = this.El('InputUsername').value.trim().replace(/[<>]/g, '').slice(0, 18);
+        if (!Clean) {
+          this.ShowToast(this.I18n.Translate('ToastInvalidUsername'));
+          return;
+        }
+        this.Store.SaveProfile(Clean, this.TempAvatar);
+        this.UpdateProfileUi();
+        this.Online.RegisterUser(this.Store.GetUserPayload());
+        this.El('ProfileModal').classList.add('hidden');
+        this.ShowToast(this.I18n.Translate('ToastProfileSaved'));
+        if (this.PendingProfileAction) {
+          const Action = this.PendingProfileAction;
+          this.PendingProfileAction = null;
+          Action();
+        }
+      });
+
+      this.El('BtnCloseProfile').addEventListener('click', () => {
+        this.PendingProfileAction = null;
+        this.El('ProfileModal').classList.add('hidden');
+      });
+    }
+  }
+
+  Root.SocialView = SocialView;
+})(typeof self !== 'undefined' ? self : this);

@@ -1,0 +1,36 @@
+{
+  "name": "abalone-online",
+  "version": "2.0.0",
+  "description": "Online, bot, and local Abalone strategy board game",
+  "main": "server.js",
+  "author": "Mustafa Hasturk",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mustafahasturk/abalone-online.git"
+  },
+  "homepage": "https://github.com/mustafahasturk/abalone-online#readme",
+  "bugs": {
+    "url": "https://github.com/mustafahasturk/abalone-online/issues"
+  },
+  "keywords": [
+    "abalone",
+    "board-game",
+    "strategy-game",
+    "multiplayer",
+    "socket-io",
+    "pwa",
+    "minimax"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/Engine.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
