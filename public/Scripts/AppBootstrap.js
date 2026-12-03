@@ -952,7 +952,9 @@
         if (Res.Ok) {
           this.Game.HandleOnlineRoomUpdate(Res.Room);
           if (CopyInvite) {
-            navigator.clipboard?.writeText(`${location.origin}/?room=${Res.Room.Code}`).catch(() => {});
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(`${location.origin}/?room=${Res.Room.Code}`).catch(() => {});
+            }
             this.ShowToast(this.I18n.Translate('ToastPrivateCreated'));
           }
         } else {
@@ -1081,7 +1083,7 @@
           this.ShowToast(this.I18n.Translate('ToastPingOffline'));
           return;
         }
-        if (this.Game.Mode === 'online' && this.Game.OnlineRoom && !this.Game.GameState?.Winner) {
+        if (this.Game.Mode === 'online' && this.Game.OnlineRoom && !(this.Game.GameState && this.Game.GameState.Winner)) {
           const OppColor = this.Game.MyColor === Engine.Black ? Engine.White : Engine.Black;
           const Opp = this.Game.OnlineRoom.Players[OppColor];
           if (Opp && !Opp.Connected) {
@@ -1137,6 +1139,8 @@
           this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
         } else if (Res.Status === 'denied') {
           this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
+        } else if (Res.Status === 'unsupported') {
+          this.ShowToast(this.I18n.Translate('ToastNotifyUnsupported'));
         }
       });
 
@@ -1292,17 +1296,23 @@
         }
       });
 
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-        navigator.serviceWorker.addEventListener('message', (Ev) => {
-          const Data = Ev.data;
-          if (!Data || Data.Type !== 'NotificationOpen' || !Data.Url) return;
-          if (Data.Url.startsWith('/game/') && this.Game.OnlineRoom) {
-            this.ShowGameScreen(true);
-          } else if (Data.Url === '/friends' || Data.Url === '/messages') {
-            this.Router.Navigate(Data.Url);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        try {
+          if (typeof navigator.serviceWorker.register === 'function') {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
           }
-        });
+          if (typeof navigator.serviceWorker.addEventListener === 'function') {
+            navigator.serviceWorker.addEventListener('message', (Ev) => {
+              const Data = Ev.data;
+              if (!Data || Data.Type !== 'NotificationOpen' || !Data.Url) return;
+              if (Data.Url.startsWith('/game/') && this.Game.OnlineRoom) {
+                this.ShowGameScreen(true);
+              } else if (Data.Url === '/friends' || Data.Url === '/messages') {
+                this.Router.Navigate(Data.Url);
+              }
+            });
+          }
+        } catch (_) {}
       }
 
       setInterval(() => {

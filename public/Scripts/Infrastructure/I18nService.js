@@ -285,6 +285,7 @@
       NotifyBlocked: 'Blocked',
       ToastNotifyEnabled: 'Desktop notifications enabled.',
       ToastNotifyDenied: 'Notification permission was declined in browser settings.',
+      ToastNotifyUnsupported: 'Add to Home Screen to enable system notifications on this browser.',
       ToastFriendReqReceived: '{Name} sent you a friend request.',
       ToastFriendAccepted: '{Name} accepted your friend request.',
       NotifyNewMessageTitle: 'New Message',
@@ -655,6 +656,7 @@
       NotifyBlocked: 'Engelli',
       ToastNotifyEnabled: 'Masaüstü bildirimleri açıldı.',
       ToastNotifyDenied: 'Tarayıcı bildirim izni reddedildi.',
+      ToastNotifyUnsupported: 'Bu tarayıcıda sistem bildirimleri için uygulamayı Ana Ekrana ekle.',
       ToastFriendReqReceived: '{Name} sana arkadaşlık isteği gönderdi.',
       ToastFriendAccepted: '{Name} arkadaşlık isteğini kabul etti.',
       NotifyNewMessageTitle: 'Yeni Mesaj',
@@ -773,7 +775,7 @@
       const Dict = Dictionaries[this.Locale] || Dictionaries.en;
       let Text = Dict[Key] !== undefined ? Dict[Key] : (Dictionaries.en[Key] || Key);
       for (const [ParamKey, ParamValue] of Object.entries(Params)) {
-        Text = Text.replaceAll(`{${ParamKey}}`, String(ParamValue));
+        Text = Text.split(`{${ParamKey}}`).join(String(ParamValue));
       }
       return Text;
     }

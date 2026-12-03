@@ -12,8 +12,7 @@
     }
 
     IsSupported() {
-      return typeof Root.Notification !== 'undefined'
-        || (typeof navigator !== 'undefined' && 'serviceWorker' in navigator);
+      return typeof Root.Notification !== 'undefined';
     }
 
     GetPermissionState() {
@@ -114,10 +113,15 @@
         return { Enabled: false, Status: 'off' };
       }
 
-      let Perm = Root.Notification.permission;
+      let Perm = this.GetPermissionState();
       if (Perm === 'default') {
         try {
-          Perm = await Root.Notification.requestPermission();
+          Perm = await new Promise((Resolve) => {
+            const Result = Root.Notification.requestPermission((CallbackPerm) => Resolve(CallbackPerm));
+            if (Result && typeof Result.then === 'function') {
+              Result.then(Resolve, () => Resolve('denied'));
+            }
+          });
         } catch (_) {
           Perm = 'denied';
         }

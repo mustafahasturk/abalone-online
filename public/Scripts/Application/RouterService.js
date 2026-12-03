@@ -34,7 +34,9 @@
 
     Navigate(Path, Push = true) {
       if (Push && location.pathname !== Path) {
-        history.pushState({}, '', Path);
+        try {
+          history.pushState({}, '', Path);
+        } catch (_) {}
       }
       this.OnRouteChange(this.ParsePath(Path), Path);
     }

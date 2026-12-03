@@ -108,7 +108,7 @@
         reconnectionAttempts: Infinity,
         reconnectionDelay: 800,
         reconnectionDelayMax: 3000,
-        timeout: 5000
+        timeout: 12000
       });
 
       this.Socket.on('connect', () => {
