@@ -32,6 +32,19 @@ class SocketController {
     return false;
   }
 
+  FormatUserRef(UserId) {
+    if (!UserId || !this.UserRepo) return UserId || 'anonymous';
+    const Info = this.UserRepo.GetUserPreview(UserId);
+    if (!Info) return UserId;
+    return `${Info.Username}#${Info.Tag} (${UserId})`;
+  }
+
+  LogChatEvent(Channel, Details) {
+    try {
+      console.log(`[CHAT][${Channel}] ${JSON.stringify({ Time: new Date().toISOString(), ...Details })}`);
+    } catch (_) {}
+  }
+
   Attach() {
     this.Io.on('connection', (Socket) => {
       this.BroadcastStats();
@@ -95,13 +108,51 @@ class SocketController {
       });
 
       Socket.on('SendDirectMessage', (Payload, Callback) => {
-        const HasImage = Boolean(Payload && Payload.Image);
-        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) return;
-        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) return;
         const ToUserId = Payload ? Payload.ToUserId : null;
         const Text = Payload ? Payload.Text : '';
         const Image = Payload ? Payload.Image : null;
+        const HasImage = Boolean(Image);
+        const ImageBytes = typeof Image === 'string' ? Image.length : 0;
+
+        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) {
+          this.LogChatEvent('DM', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            To: this.FormatUserRef(ToUserId),
+            HasImage: true,
+            ImageBytes
+          });
+          return;
+        }
+        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) {
+          this.LogChatEvent('DM', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            To: this.FormatUserRef(ToUserId),
+            Text: String(Text || '').slice(0, 300),
+            HasImage,
+            ImageBytes
+          });
+          return;
+        }
+
         const Result = this.Social.SendDirectMessage(Socket.data.UserId, ToUserId, Text, Image);
+        this.LogChatEvent('DM', {
+          Ok: Boolean(Result && Result.Ok),
+          ErrorCode: Result && Result.ErrorCode ? Result.ErrorCode : null,
+          Queued: Boolean(Result && Result.Queued),
+          MsgId: Result && Result.Message ? Result.Message.MsgId : null,
+          SocketId: Socket.id,
+          From: this.FormatUserRef(Socket.data.UserId),
+          To: this.FormatUserRef(ToUserId),
+          Text: Result && Result.Message ? Result.Message.Text : String(Text || '').slice(0, 300),
+          HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
+          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
+        });
         if (typeof Callback === 'function') Callback(Result);
       });
 
@@ -144,14 +195,59 @@ class SocketController {
       });
 
       Socket.on('SendGroupMessage', (Payload, Callback) => {
-        const HasImage = Boolean(Payload && Payload.Image);
-        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) return;
-        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) return;
         const GroupId = Payload ? Payload.GroupId : null;
         const Text = Payload ? Payload.Text : '';
         const Image = Payload ? Payload.Image : null;
         const GroupSnapshot = Payload ? Payload.GroupSnapshot : null;
+        const HasImage = Boolean(Image);
+        const ImageBytes = typeof Image === 'string' ? Image.length : 0;
+        const GroupObj = (this.GroupRepo && GroupId) ? this.GroupRepo.FindById(GroupId) : null;
+        const GroupName = (GroupObj && GroupObj.Name) || (GroupSnapshot && GroupSnapshot.Name) || null;
+
+        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) {
+          this.LogChatEvent('GROUP', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            GroupId,
+            GroupName,
+            HasImage: true,
+            ImageBytes
+          });
+          return;
+        }
+        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) {
+          this.LogChatEvent('GROUP', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            GroupId,
+            GroupName,
+            Text: String(Text || '').slice(0, 300),
+            HasImage,
+            ImageBytes
+          });
+          return;
+        }
+
         const Result = this.Social.SendGroupMessage(Socket.data.UserId, GroupId, Text, Image, GroupSnapshot);
+        const SavedGroup = (this.GroupRepo && GroupId) ? this.GroupRepo.FindById(GroupId) : GroupObj;
+        this.LogChatEvent('GROUP', {
+          Ok: Boolean(Result && Result.Ok),
+          ErrorCode: Result && Result.ErrorCode ? Result.ErrorCode : null,
+          QueuedCount: Result && typeof Result.QueuedCount === 'number' ? Result.QueuedCount : 0,
+          MsgId: Result && Result.Message ? Result.Message.MsgId : null,
+          SocketId: Socket.id,
+          From: this.FormatUserRef(Socket.data.UserId),
+          GroupId,
+          GroupName: (SavedGroup && SavedGroup.Name) || GroupName,
+          Members: SavedGroup && Array.isArray(SavedGroup.Members) ? SavedGroup.Members.map((M) => this.FormatUserRef(M.UserId)) : [],
+          Text: Result && Result.Message ? Result.Message.Text : String(Text || '').slice(0, 300),
+          HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
+          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
+        });
         if (typeof Callback === 'function') Callback(Result);
       });
 
@@ -223,12 +319,63 @@ class SocketController {
       });
 
       Socket.on('SendRoomChat', (Payload, Callback) => {
-        const HasImage = Boolean(Payload && Payload.Image);
-        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) return;
-        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) return;
         const Text = Payload ? Payload.Text : '';
         const Image = Payload ? Payload.Image : null;
+        const HasImage = Boolean(Image);
+        const ImageBytes = typeof Image === 'string' ? Image.length : 0;
+        const RoomCode = Socket.data.RoomCode || null;
+        const IsSpectator = Boolean(Socket.data.IsSpectator && !Socket.data.Color);
+        const Color = Socket.data.Color || 0;
+
+        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) {
+          this.LogChatEvent('ROOM', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            RoomCode,
+            IsSpectator,
+            Color,
+            HasImage: true,
+            ImageBytes
+          });
+          return;
+        }
+        if (!this.CheckRate(Socket, 'chat', 8, 5000, Callback)) {
+          this.LogChatEvent('ROOM', {
+            Ok: false,
+            ErrorCode: 'RateLimited',
+            SocketId: Socket.id,
+            From: this.FormatUserRef(Socket.data.UserId),
+            RoomCode,
+            IsSpectator,
+            Color,
+            Text: String(Text || '').slice(0, 220),
+            HasImage,
+            ImageBytes
+          });
+          return;
+        }
+
         const Result = this.Rooms.SendRoomChat(Socket, Text, Image);
+        const Room = RoomCode && this.RoomRepo ? this.RoomRepo.FindByCode(RoomCode) : null;
+        const LastMsg = Room && Array.isArray(Room.ChatHistory) && Room.ChatHistory.length > 0
+          ? Room.ChatHistory[Room.ChatHistory.length - 1]
+          : null;
+        this.LogChatEvent('ROOM', {
+          Ok: Boolean(Result && Result.Ok),
+          ErrorCode: Result && Result.ErrorCode ? Result.ErrorCode : null,
+          SocketId: Socket.id,
+          From: this.FormatUserRef(Socket.data.UserId),
+          RoomCode,
+          IsSpectator,
+          Color,
+          SpectatorCount: Room && Room.Spectators ? Room.Spectators.size : 0,
+          MatchFinished: Boolean(Room && Room.State && Room.State.Winner),
+          Text: LastMsg && !LastMsg.System ? LastMsg.Text : String(Text || '').slice(0, 220),
+          HasImage: LastMsg && !LastMsg.System ? Boolean(LastMsg.Image) : HasImage,
+          ImageBytes: LastMsg && !LastMsg.System && LastMsg.Image ? LastMsg.Image.length : ImageBytes
+        });
         if (typeof Callback === 'function') Callback(Result);
       });
 
