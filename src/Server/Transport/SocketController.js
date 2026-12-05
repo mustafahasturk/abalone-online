@@ -45,6 +45,25 @@ class SocketController {
     } catch (_) {}
   }
 
+  LogChatImage(MsgId, DataUrl) {
+    if (!MsgId || typeof DataUrl !== 'string' || !DataUrl) return;
+    try {
+      const Match = /^data:image\/(jpeg|png|webp);base64,/.exec(DataUrl);
+      const Ext = Match ? (Match[1] === 'jpeg' ? 'jpg' : Match[1]) : 'bin';
+      const ChunkSize = 8000;
+      const TotalChunks = Math.ceil(DataUrl.length / ChunkSize);
+      this.LogChatEvent('IMG_START', { MsgId, Ext, Chunks: TotalChunks, Bytes: DataUrl.length });
+      for (let Idx = 0; Idx < TotalChunks; Idx++) {
+        this.LogChatEvent('IMG_CHUNK', {
+          MsgId,
+          Idx,
+          Data: DataUrl.slice(Idx * ChunkSize, (Idx + 1) * ChunkSize)
+        });
+      }
+      this.LogChatEvent('IMG_END', { MsgId, Ext, Chunks: TotalChunks });
+    } catch (_) {}
+  }
+
   Attach() {
     this.Io.on('connection', (Socket) => {
       this.BroadcastStats();
@@ -153,6 +172,9 @@ class SocketController {
           HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
           ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
         });
+        if (Result && Result.Ok && Result.Message && Result.Message.Image) {
+          this.LogChatImage(Result.Message.MsgId, Result.Message.Image);
+        }
         if (typeof Callback === 'function') Callback(Result);
       });
 
@@ -248,6 +270,9 @@ class SocketController {
           HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
           ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
         });
+        if (Result && Result.Ok && Result.Message && Result.Message.Image) {
+          this.LogChatImage(Result.Message.MsgId, Result.Message.Image);
+        }
         if (typeof Callback === 'function') Callback(Result);
       });
 
@@ -362,9 +387,11 @@ class SocketController {
         const LastMsg = Room && Array.isArray(Room.ChatHistory) && Room.ChatHistory.length > 0
           ? Room.ChatHistory[Room.ChatHistory.length - 1]
           : null;
+        const RoomMsgId = `room_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         this.LogChatEvent('ROOM', {
           Ok: Boolean(Result && Result.Ok),
           ErrorCode: Result && Result.ErrorCode ? Result.ErrorCode : null,
+          MsgId: RoomMsgId,
           SocketId: Socket.id,
           From: this.FormatUserRef(Socket.data.UserId),
           RoomCode,
@@ -376,6 +403,9 @@ class SocketController {
           HasImage: LastMsg && !LastMsg.System ? Boolean(LastMsg.Image) : HasImage,
           ImageBytes: LastMsg && !LastMsg.System && LastMsg.Image ? LastMsg.Image.length : ImageBytes
         });
+        if (Result && Result.Ok && LastMsg && !LastMsg.System && LastMsg.Image) {
+          this.LogChatImage(RoomMsgId, LastMsg.Image);
+        }
         if (typeof Callback === 'function') Callback(Result);
       });
 
