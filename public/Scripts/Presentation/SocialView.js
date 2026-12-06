@@ -38,6 +38,7 @@
       this.PreviewAudioEl = null;
       this.ActiveUsers = [];
       this.ActiveUsersTimer = null;
+      this.VisibleMessageLimit = 120;
 
       this.BindEvents();
     }
@@ -526,6 +527,7 @@
       this.ActiveDmPeerId = null;
       this.ActiveThreadType = null;
       this.ActiveGroupId = null;
+      this.VisibleMessageLimit = 120;
       if (this.El('DmWorkspace')) this.El('DmWorkspace').classList.remove('chat-open');
       this.CancelVoiceRecording();
       this.ClearPendingDmAudio();
@@ -551,6 +553,7 @@
       this.ActiveThreadType = 'dm';
       this.ActiveGroupId = null;
       this.ActiveDmPeerId = PeerId;
+      this.VisibleMessageLimit = 120;
       this.Store.ClearUnreadDm(PeerId);
       this.UpdateBadges();
       this.Router.Navigate('/messages');
@@ -569,6 +572,7 @@
       this.ActiveThreadType = 'group';
       this.ActiveGroupId = GroupId;
       this.ActiveDmPeerId = null;
+      this.VisibleMessageLimit = 120;
       this.Store.ClearUnreadGroup(GroupId);
       this.UpdateBadges();
       this.Router.Navigate('/messages');
@@ -578,13 +582,31 @@
       this.RenderGroupConversation(GroupId);
     }
 
-    RenderMessagesList(Box, Messages, IsGroup) {
+    RenderMessagesList(Box, Messages, IsGroup, PreserveScroll = false) {
       if (Messages.length === 0) {
         Box.innerHTML = `<div class="empty-state">${this.I18n.Translate('DmSayHello')}</div>`;
         return;
       }
       Box.innerHTML = '';
-      Messages.forEach((Msg) => {
+
+      let Slice = Messages;
+      if (Messages.length > this.VisibleMessageLimit) {
+        const HiddenCount = Messages.length - this.VisibleMessageLimit;
+        Slice = Messages.slice(HiddenCount);
+        const LoadBtn = document.createElement('button');
+        LoadBtn.type = 'button';
+        LoadBtn.className = 'btn-load-older';
+        LoadBtn.textContent = this.I18n.Translate('LoadOlderMessages', { Count: HiddenCount });
+        LoadBtn.addEventListener('click', () => {
+          const PrevHeight = Box.scrollHeight;
+          this.VisibleMessageLimit += 120;
+          this.RenderMessagesList(Box, Messages, IsGroup, true);
+          Box.scrollTop = Box.scrollHeight - PrevHeight;
+        });
+        Box.appendChild(LoadBtn);
+      }
+
+      Slice.forEach((Msg) => {
         const Bubble = document.createElement('div');
         Bubble.className = `dm-bubble ${Msg.FromMe ? 'me' : 'them'}`;
 
@@ -658,7 +680,9 @@
 
         Box.appendChild(Bubble);
       });
-      Box.scrollTop = Box.scrollHeight;
+      if (!PreserveScroll) {
+        Box.scrollTop = Box.scrollHeight;
+      }
     }
 
     RenderDmConversation(PeerId) {

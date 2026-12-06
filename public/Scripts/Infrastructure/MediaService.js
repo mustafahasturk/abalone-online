@@ -11,6 +11,7 @@
     constructor() {
       this.DbName = 'AbaloneMediaDb';
       this.StoreName = 'Images';
+      this.ChatStoreName = 'ChatHistory';
       this.DbPromise = null;
       this.MemCache = new Map();
     }
@@ -80,12 +81,15 @@
 
       this.DbPromise = new Promise((Resolve) => {
         try {
-          const Req = indexedDB.open(this.DbName, 1);
+          const Req = indexedDB.open(this.DbName, 2);
           Req.onupgradeneeded = (Ev) => {
             const Db = Ev.target.result;
             if (!Db.objectStoreNames.contains(this.StoreName)) {
               const Store = Db.createObjectStore(this.StoreName, { keyPath: 'Id' });
               Store.createIndex('CreatedAt', 'CreatedAt', { unique: false });
+            }
+            if (!Db.objectStoreNames.contains(this.ChatStoreName)) {
+              Db.createObjectStore(this.ChatStoreName, { keyPath: 'Key' });
             }
           };
           Req.onsuccess = () => Resolve(Req.result);
@@ -109,7 +113,7 @@
           const Tx = Db.transaction(this.StoreName, 'readwrite');
           Tx.objectStore(this.StoreName).put({ Id, DataUrl, CreatedAt: Date.now() });
           Tx.oncomplete = () => {
-            this.PruneOldImages(150);
+            this.PruneOldImages(2000);
             Resolve(true);
           };
           Tx.onerror = () => Resolve(false);
@@ -162,7 +166,58 @@
       return this.GetMediaRecord(Id, (Val) => this.IsSafeAudioDataUrl(Val));
     }
 
-    async PruneOldImages(MaxCount = 150) {
+    async SaveChatThread(Key, Messages) {
+      if (!Key || !Array.isArray(Messages)) return false;
+      const Db = await this.OpenDb();
+      if (!Db || !Db.objectStoreNames.contains(this.ChatStoreName)) return false;
+
+      return new Promise((Resolve) => {
+        try {
+          const Tx = Db.transaction(this.ChatStoreName, 'readwrite');
+          Tx.objectStore(this.ChatStoreName).put({ Key, Messages, UpdatedAt: Date.now() });
+          Tx.oncomplete = () => Resolve(true);
+          Tx.onerror = () => Resolve(false);
+        } catch (_) {
+          Resolve(false);
+        }
+      });
+    }
+
+    async LoadAllChatThreads() {
+      const Empty = { DirectMessages: {}, GroupMessages: {} };
+      const Db = await this.OpenDb();
+      if (!Db || !Db.objectStoreNames.contains(this.ChatStoreName)) return Empty;
+
+      return new Promise((Resolve) => {
+        try {
+          const Tx = Db.transaction(this.ChatStoreName, 'readonly');
+          const Store = Tx.objectStore(this.ChatStoreName);
+          const Result = { DirectMessages: {}, GroupMessages: {} };
+          const Req = Store.openCursor();
+          Req.onsuccess = (Ev) => {
+            const Cursor = Ev.target.result;
+            if (Cursor) {
+              const Record = Cursor.value;
+              if (Record && typeof Record.Key === 'string' && Array.isArray(Record.Messages)) {
+                if (Record.Key.indexOf('dm:') === 0) {
+                  Result.DirectMessages[Record.Key.slice(3)] = Record.Messages;
+                } else if (Record.Key.indexOf('group:') === 0) {
+                  Result.GroupMessages[Record.Key.slice(6)] = Record.Messages;
+                }
+              }
+              Cursor.continue();
+            } else {
+              Resolve(Result);
+            }
+          };
+          Req.onerror = () => Resolve(Empty);
+        } catch (_) {
+          Resolve(Empty);
+        }
+      });
+    }
+
+    async PruneOldImages(MaxCount = 2000) {
       const Db = await this.OpenDb();
       if (!Db) return;
 

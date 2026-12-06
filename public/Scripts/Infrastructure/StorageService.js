@@ -35,7 +35,10 @@
     SetJson(Key, Data) {
       try {
         localStorage.setItem(Key, JSON.stringify(Data));
-      } catch (_) {}
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   }
 

@@ -109,11 +109,75 @@
   }
 
   class SocialStore {
-    constructor(Storage) {
+    constructor(Storage, Media = null) {
       this.Storage = Storage;
+      this.Media = Media;
       this.UserId = this.ResolveUserId();
       this.Tag = ComputeUserTag(this.UserId);
+      this.DirectMessages = {};
+      this.GroupMessages = {};
       this.ReloadFromStorage();
+    }
+
+    BuildMessageKey(Msg) {
+      if (!Msg) return '';
+      if (Msg.MsgId) return `id:${Msg.MsgId}`;
+      return `raw:${Msg.Timestamp || 0}_${Msg.FromMe ? 1 : 0}_${Msg.Text || ''}_${Msg.ImageId || ''}_${Msg.AudioId || ''}`;
+    }
+
+    MergeMessages(ExistingList = [], IncomingList = []) {
+      const MapByKey = new Map();
+      const Insert = (Msg) => {
+        if (!Msg || typeof Msg !== 'object') return;
+        const Key = this.BuildMessageKey(Msg);
+        const Prev = MapByKey.get(Key);
+        if (!Prev) {
+          MapByKey.set(Key, { ...Msg });
+          return;
+        }
+        const NextStatus = (Prev.Status === 'sent' || Msg.Status === 'sent') ? 'sent' : (Msg.Status || Prev.Status);
+        MapByKey.set(Key, { ...Prev, ...Msg, Status: NextStatus });
+      };
+      if (Array.isArray(ExistingList)) ExistingList.forEach(Insert);
+      if (Array.isArray(IncomingList)) IncomingList.forEach(Insert);
+      return Array.from(MapByKey.values()).sort((A, B) => (A.Timestamp || 0) - (B.Timestamp || 0));
+    }
+
+    PersistMessagesMap(StorageKey, MapObj) {
+      if (this.Storage.SetJson(StorageKey, MapObj)) return;
+      const Trimmed = {};
+      Object.keys(MapObj || {}).forEach((ThreadId) => {
+        const List = Array.isArray(MapObj[ThreadId]) ? MapObj[ThreadId] : [];
+        Trimmed[ThreadId] = List.length > 150 ? List.slice(List.length - 150) : List;
+      });
+      this.Storage.SetJson(StorageKey, Trimmed);
+    }
+
+    async HydrateFromIndexedDb() {
+      if (!this.Media || typeof this.Media.LoadAllChatThreads !== 'function') return;
+      try {
+        const Saved = await this.Media.LoadAllChatThreads();
+        const DbDms = (Saved && Saved.DirectMessages) || {};
+        const DbGroups = (Saved && Saved.GroupMessages) || {};
+
+        Object.keys(DbDms).forEach((PeerId) => {
+          this.DirectMessages[PeerId] = this.MergeMessages(DbDms[PeerId], this.DirectMessages[PeerId] || []);
+        });
+        Object.keys(DbGroups).forEach((GroupId) => {
+          this.GroupMessages[GroupId] = this.MergeMessages(DbGroups[GroupId], this.GroupMessages[GroupId] || []);
+        });
+
+        for (const PeerId of Object.keys(this.DirectMessages)) {
+          if (!DbDms[PeerId] || this.DirectMessages[PeerId].length > DbDms[PeerId].length) {
+            await this.Media.SaveChatThread(`dm:${PeerId}`, this.DirectMessages[PeerId]);
+          }
+        }
+        for (const GroupId of Object.keys(this.GroupMessages)) {
+          if (!DbGroups[GroupId] || this.GroupMessages[GroupId].length > DbGroups[GroupId].length) {
+            await this.Media.SaveChatThread(`group:${GroupId}`, this.GroupMessages[GroupId]);
+          }
+        }
+      } catch (_) {}
     }
 
     ReloadFromStorage() {
@@ -123,10 +187,16 @@
       this.Stats = this.Storage.GetJson('AbaloneStats', { Played: 0, Won: 0 });
       this.Friends = this.Storage.GetJson('AbaloneFriends', []);
       this.FriendRequests = this.Storage.GetJson('AbaloneFriendReqs', []);
-      this.DirectMessages = this.Storage.GetJson('AbaloneDms', {});
+      const StoredDms = this.Storage.GetJson('AbaloneDms', {});
+      Object.keys(StoredDms || {}).forEach((PeerId) => {
+        this.DirectMessages[PeerId] = this.MergeMessages(this.DirectMessages[PeerId] || [], StoredDms[PeerId]);
+      });
       this.UnreadDms = this.Storage.GetJson('AbaloneUnreadDms', {});
       this.Groups = this.Storage.GetJson('AbaloneGroups', []);
-      this.GroupMessages = this.Storage.GetJson('AbaloneGroupMsgs', {});
+      const StoredGroups = this.Storage.GetJson('AbaloneGroupMsgs', {});
+      Object.keys(StoredGroups || {}).forEach((GroupId) => {
+        this.GroupMessages[GroupId] = this.MergeMessages(this.GroupMessages[GroupId] || [], StoredGroups[GroupId]);
+      });
       this.UnreadGroupMsgs = this.Storage.GetJson('AbaloneUnreadGroupMsgs', {});
       this.MatchHistory = this.Storage.GetJson('AbaloneHistory', []);
     }
@@ -269,8 +339,10 @@
         return false;
       }
       this.GroupMessages[GroupId].push(Msg);
-      if (this.GroupMessages[GroupId].length > 80) this.GroupMessages[GroupId].shift();
-      this.Storage.SetJson('AbaloneGroupMsgs', this.GroupMessages);
+      if (this.Media && typeof this.Media.SaveChatThread === 'function') {
+        this.Media.SaveChatThread(`group:${GroupId}`, this.GroupMessages[GroupId]);
+      }
+      this.PersistMessagesMap('AbaloneGroupMsgs', this.GroupMessages);
       return true;
     }
 
@@ -299,7 +371,10 @@
         }
       });
       if (Changed) {
-        this.Storage.SetJson('AbaloneDms', this.DirectMessages);
+        if (this.Media && typeof this.Media.SaveChatThread === 'function') {
+          this.Media.SaveChatThread(`dm:${PeerId}`, this.DirectMessages[PeerId]);
+        }
+        this.PersistMessagesMap('AbaloneDms', this.DirectMessages);
       }
       return Changed;
     }
@@ -310,8 +385,10 @@
         return false;
       }
       this.DirectMessages[PeerId].push({ MsgId, FromMe, Text, ImageId, AudioId, AudioDuration, Timestamp, Status });
-      if (this.DirectMessages[PeerId].length > 80) this.DirectMessages[PeerId].shift();
-      this.Storage.SetJson('AbaloneDms', this.DirectMessages);
+      if (this.Media && typeof this.Media.SaveChatThread === 'function') {
+        this.Media.SaveChatThread(`dm:${PeerId}`, this.DirectMessages[PeerId]);
+      }
+      this.PersistMessagesMap('AbaloneDms', this.DirectMessages);
       return true;
     }
 

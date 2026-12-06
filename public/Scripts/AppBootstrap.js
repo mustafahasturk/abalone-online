@@ -11,7 +11,7 @@
       this.Sound = new Root.SoundService(this.Storage);
       this.Notify = new Root.NotificationService(this.Storage, this.Sound, this.I18n);
       this.Media = new Root.MediaService();
-      this.Store = new Social.SocialStore(this.Storage);
+      this.Store = new Social.SocialStore(this.Storage, this.Media);
       this.ToastTimer = null;
       this.LastPingMs = null;
       this.IsConnected = false;
@@ -1287,6 +1287,8 @@
       this.I18n.ApplyToDom();
       this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
       this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
+
+      await this.Store.HydrateFromIndexedDb();
 
       this.InitBotCards();
       this.SocialView.UpdateProfileUi();
