@@ -30,6 +30,9 @@
 
 ---
 
+> [!WARNING]
+> **Testing Phase Notice:** This project is currently in its testing phase. All chat activity (direct messages, group chats, room chats, and shared images) is logged on the server for debugging purposes. Please do not share private or sensitive information in chat.
+
 ## Features
 
 <table>
