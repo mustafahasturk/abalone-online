@@ -474,7 +474,7 @@ class SocialService {
     return { Ok: true, Deleted: false, GroupId: Group.GroupId, Group };
   }
 
-  SendGroupMessage(FromUserId, GroupId, Text, Image = null, GroupSnapshot = null) {
+  SendGroupMessage(FromUserId, GroupId, Text, Image = null, GroupSnapshot = null, Audio = null, AudioDuration = 0) {
     if (!this.Groups) return { Ok: false, ErrorCode: 'InvalidUser' };
     const FromUser = this.Users.FindById(FromUserId);
     if (!FromUser) return { Ok: false, ErrorCode: 'ProfileRequired' };
@@ -486,8 +486,11 @@ class SocialService {
 
     const CleanText = Sanitizer.SanitizeText(Text, 300);
     const CleanImage = Image ? Sanitizer.SanitizeChatImage(Image) : null;
-    if (Image && !CleanImage && !CleanText) return { Ok: false, ErrorCode: 'InvalidImage' };
-    if (!CleanText && !CleanImage) return { Ok: false, ErrorCode: 'EmptyMessage' };
+    const CleanAudio = Audio ? Sanitizer.SanitizeChatAudio(Audio) : null;
+    const CleanDuration = CleanAudio ? Sanitizer.SanitizeAudioDuration(AudioDuration) : 0;
+    if (Image && !CleanImage && !CleanText && !CleanAudio) return { Ok: false, ErrorCode: 'InvalidImage' };
+    if (Audio && !CleanAudio && !CleanText && !CleanImage) return { Ok: false, ErrorCode: 'InvalidAudio' };
+    if (!CleanText && !CleanImage && !CleanAudio) return { Ok: false, ErrorCode: 'EmptyMessage' };
 
     const MessagePayload = {
       MsgId: 'gm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -498,6 +501,8 @@ class SocialService {
       FromAvatar: FromUser.Avatar,
       Text: CleanText,
       Image: CleanImage,
+      Audio: CleanAudio,
+      AudioDuration: CleanDuration,
       Timestamp: Date.now()
     };
 

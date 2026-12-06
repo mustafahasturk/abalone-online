@@ -363,6 +363,12 @@
         await this.Media.SaveImage(ImageId, Msg.Image);
       }
 
+      let AudioId = null;
+      if (Msg.Audio && this.Media.IsSafeAudioDataUrl(Msg.Audio)) {
+        AudioId = `aud_${Msg.MsgId || Date.now()}`;
+        await this.Media.SaveAudio(AudioId, Msg.Audio);
+      }
+
       const Added = this.Store.AppendGroupMessage(Msg.GroupId, {
         MsgId: Msg.MsgId || null,
         FromMe: false,
@@ -371,6 +377,8 @@
         FromTag: Msg.FromTag,
         Text: Msg.Text || '',
         ImageId,
+        AudioId,
+        AudioDuration: Msg.AudioDuration || 0,
         Timestamp: Msg.Timestamp || Date.now()
       });
       if (!Added) return;
@@ -386,9 +394,10 @@
         this.SocialView.UpdateBadges();
         const TargetGroup = this.Store.GetGroup(Msg.GroupId);
         const GroupTitle = TargetGroup ? TargetGroup.Name : this.I18n.Translate('NotifyGroupMessageTitle');
+        const AttachmentLabel = Msg.Audio ? this.I18n.Translate('VoiceMessageLabel') : this.I18n.Translate('PhotoLabel');
         const PreviewText = Msg.Text
           ? `${Msg.FromUsername}: ${Msg.Text}`
-          : `${Msg.FromUsername}: ${this.I18n.Translate('PhotoLabel')}`;
+          : `${Msg.FromUsername}: ${AttachmentLabel}`;
         this.Notify.Notify({
           Title: GroupTitle,
           Body: PreviewText,

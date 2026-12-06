@@ -229,13 +229,16 @@ class SocketController {
         const GroupId = Payload ? Payload.GroupId : null;
         const Text = Payload ? Payload.Text : '';
         const Image = Payload ? Payload.Image : null;
+        const Audio = Payload ? Payload.Audio : null;
+        const AudioDuration = Payload ? Payload.AudioDuration : 0;
         const GroupSnapshot = Payload ? Payload.GroupSnapshot : null;
         const HasImage = Boolean(Image);
+        const HasAudio = Boolean(Audio);
         const ImageBytes = typeof Image === 'string' ? Image.length : 0;
         const GroupObj = (this.GroupRepo && GroupId) ? this.GroupRepo.FindById(GroupId) : null;
         const GroupName = (GroupObj && GroupObj.Name) || (GroupSnapshot && GroupSnapshot.Name) || null;
 
-        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) {
+        if ((HasImage || HasAudio) && !this.CheckRate(Socket, 'image', 4, 15000, Callback)) {
           this.LogChatEvent('GROUP', {
             Ok: false,
             ErrorCode: 'RateLimited',
@@ -243,8 +246,10 @@ class SocketController {
             From: this.FormatUserRef(Socket.data.UserId),
             GroupId,
             GroupName,
-            HasImage: true,
-            ImageBytes
+            HasImage,
+            ImageBytes,
+            HasAudio,
+            AudioDuration
           });
           return;
         }
@@ -258,12 +263,14 @@ class SocketController {
             GroupName,
             Text: String(Text || '').slice(0, 300),
             HasImage,
-            ImageBytes
+            ImageBytes,
+            HasAudio,
+            AudioDuration
           });
           return;
         }
 
-        const Result = this.Social.SendGroupMessage(Socket.data.UserId, GroupId, Text, Image, GroupSnapshot);
+        const Result = this.Social.SendGroupMessage(Socket.data.UserId, GroupId, Text, Image, GroupSnapshot, Audio, AudioDuration);
         const SavedGroup = (this.GroupRepo && GroupId) ? this.GroupRepo.FindById(GroupId) : GroupObj;
         this.LogChatEvent('GROUP', {
           Ok: Boolean(Result && Result.Ok),
@@ -277,7 +284,9 @@ class SocketController {
           Members: SavedGroup && Array.isArray(SavedGroup.Members) ? SavedGroup.Members.map((M) => this.FormatUserRef(M.UserId)) : [],
           Text: Result && Result.Message ? Result.Message.Text : String(Text || '').slice(0, 300),
           HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
-          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
+          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes,
+          HasAudio: Result && Result.Message ? Boolean(Result.Message.Audio) : HasAudio,
+          AudioDuration: Result && Result.Message ? (Result.Message.AudioDuration || 0) : AudioDuration
         });
         if (Result && Result.Ok && Result.Message && Result.Message.Image) {
           this.LogChatImage(Result.Message.MsgId, Result.Message.Image);

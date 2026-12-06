@@ -619,7 +619,7 @@
           });
         }
 
-        if (Msg.AudioId && !IsGroup && this.Media) {
+        if (Msg.AudioId && this.Media) {
           const AudioWrap = document.createElement('div');
           AudioWrap.className = 'dm-audio-wrap';
           Bubble.appendChild(AudioWrap);
@@ -683,7 +683,7 @@
       this.El('DmPeerStatus').textContent = `${Members.length}/3 · ${Members.map((M) => M.Username).join(', ')}`;
       this.El('BtnDmChallenge').classList.add('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.remove('hidden');
-      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.add('hidden');
+      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.remove('hidden');
       if (this.El('DmOfflineBanner')) this.El('DmOfflineBanner').classList.add('hidden');
       this.El('DmForm').classList.remove('hidden');
       const Box = this.El('DmMessagesBox');
@@ -997,7 +997,7 @@
     }
 
     async StartVoiceRecording() {
-      if (this.ActiveThreadType !== 'dm') return;
+      if (this.ActiveThreadType !== 'dm' && this.ActiveThreadType !== 'group') return;
       if (this.VoiceRecorder && this.VoiceRecorder.state === 'recording') {
         this.StopVoiceRecording(false);
         return;
@@ -1049,7 +1049,7 @@
           this.VoiceRecorder = null;
           this.StopVoiceStream();
 
-          if (WasCancelled || Chunks.length === 0 || this.ActiveThreadType !== 'dm') {
+          if (WasCancelled || Chunks.length === 0 || (this.ActiveThreadType !== 'dm' && this.ActiveThreadType !== 'group')) {
             if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.add('hidden');
             if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
             return;
@@ -1595,8 +1595,8 @@
         const TargetId = IsGroup ? this.ActiveGroupId : this.ActiveDmPeerId;
         const Text = this.El('DmInput').value.trim();
         const Img = this.PendingDmImage;
-        const AudioData = IsGroup ? null : this.PendingDmAudio;
-        const AudioDuration = IsGroup ? 0 : (this.PendingDmAudioDuration || 0);
+        const AudioData = this.PendingDmAudio;
+        const AudioDuration = this.PendingDmAudioDuration || 0;
         if (!TargetId || (!Text && !Img && !AudioData)) return;
 
         this.RequireProfile(async () => {
@@ -1604,7 +1604,7 @@
           this.ClearPendingDmImage();
           if (AudioData) this.ClearPendingDmAudio();
           const Res = IsGroup
-            ? await this.Online.SendGroupMessage(TargetId, Text, Img, this.Store.GetGroup(TargetId))
+            ? await this.Online.SendGroupMessage(TargetId, Text, Img, this.Store.GetGroup(TargetId), AudioData, AudioDuration)
             : await this.Online.SendDirectMessage(TargetId, Text, Img, AudioData, AudioDuration);
           if (Res.Ok) {
             const Status = Res.Queued ? 'queued' : 'sent';
@@ -1630,6 +1630,8 @@
                 FromTag: this.Store.Tag,
                 Text,
                 ImageId,
+                AudioId,
+                AudioDuration,
                 Timestamp: (Res.Message && Res.Message.Timestamp) || Date.now()
               });
               this.RenderGroupConversation(TargetId);
@@ -1646,7 +1648,7 @@
               if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = Img;
               if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.remove('hidden');
             }
-            if (AudioData && !IsGroup) {
+            if (AudioData) {
               this.PendingDmAudio = AudioData;
               this.PendingDmAudioDuration = AudioDuration;
               if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');

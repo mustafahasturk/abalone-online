@@ -1,4 +1,4 @@
-const CacheName = 'abalone-v14';
+const CacheName = 'abalone-v15';
 const CoreAssets = [
   '/',
   '/index.html',

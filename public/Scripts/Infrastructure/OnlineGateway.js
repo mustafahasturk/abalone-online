@@ -308,9 +308,9 @@
       return this.EmitWithAck('LeaveGroup', { GroupId, GroupSnapshot });
     }
 
-    SendGroupMessage(GroupId, Text, Image = null, GroupSnapshot = null) {
-      const TimeoutMs = Image ? 10000 : 5000;
-      return this.EmitWithAck('SendGroupMessage', { GroupId, Text, Image, GroupSnapshot }, TimeoutMs);
+    SendGroupMessage(GroupId, Text, Image = null, GroupSnapshot = null, Audio = null, AudioDuration = 0) {
+      const TimeoutMs = (Image || Audio) ? 15000 : 5000;
+      return this.EmitWithAck('SendGroupMessage', { GroupId, Text, Image, GroupSnapshot, Audio, AudioDuration }, TimeoutMs);
     }
 
     SendChallenge(ToUserId, Layout, TimeControl) {

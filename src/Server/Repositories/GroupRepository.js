@@ -70,19 +70,19 @@ class GroupRepository {
     const Queue = this.OfflineGroupMessages.get(ToUserId) || [];
     Queue.push(Payload);
 
-    let ImageCount = Queue.filter((Item) => Boolean(Item.Message && Item.Message.Image)).length;
-    while (ImageCount > Constants.MaxOfflineImagesPerUser) {
-      const OldestImgIdx = Queue.findIndex((Item) => Boolean(Item.Message && Item.Message.Image));
-      if (OldestImgIdx === -1) break;
-      if (Queue[OldestImgIdx].Message.Text) {
-        Queue[OldestImgIdx] = {
-          ...Queue[OldestImgIdx],
-          Message: { ...Queue[OldestImgIdx].Message, Image: null }
+    let MediaCount = Queue.filter((Item) => Boolean(Item.Message && (Item.Message.Image || Item.Message.Audio))).length;
+    while (MediaCount > Constants.MaxOfflineImagesPerUser) {
+      const OldestMediaIdx = Queue.findIndex((Item) => Boolean(Item.Message && (Item.Message.Image || Item.Message.Audio)));
+      if (OldestMediaIdx === -1) break;
+      if (Queue[OldestMediaIdx].Message.Text) {
+        Queue[OldestMediaIdx] = {
+          ...Queue[OldestMediaIdx],
+          Message: { ...Queue[OldestMediaIdx].Message, Image: null, Audio: null, AudioDuration: 0 }
         };
       } else {
-        Queue.splice(OldestImgIdx, 1);
+        Queue.splice(OldestMediaIdx, 1);
       }
-      ImageCount--;
+      MediaCount--;
     }
 
     while (Queue.length > Constants.MaxOfflineMessages) {
