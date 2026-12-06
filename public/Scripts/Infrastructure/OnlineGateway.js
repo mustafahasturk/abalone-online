@@ -287,9 +287,9 @@
       return this.EmitWithAck('RemoveFriend', { TargetUserId });
     }
 
-    SendDirectMessage(ToUserId, Text, Image = null) {
-      const TimeoutMs = Image ? 10000 : 5000;
-      return this.EmitWithAck('SendDirectMessage', { ToUserId, Text, Image }, TimeoutMs);
+    SendDirectMessage(ToUserId, Text, Image = null, Audio = null, AudioDuration = 0) {
+      const TimeoutMs = (Image || Audio) ? 15000 : 5000;
+      return this.EmitWithAck('SendDirectMessage', { ToUserId, Text, Image, Audio, AudioDuration }, TimeoutMs);
     }
 
     CreateGroup(Name, MemberIds, MemberHints = {}, Avatar = '') {

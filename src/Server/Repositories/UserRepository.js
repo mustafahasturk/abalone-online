@@ -170,16 +170,16 @@ class UserRepository {
     const Queue = this.OfflineInbox.get(ToUserId) || [];
     Queue.push(Message);
 
-    let ImageCount = Queue.filter((Item) => Boolean(Item.Image)).length;
-    while (ImageCount > Constants.MaxOfflineImagesPerUser) {
-      const OldestImgIdx = Queue.findIndex((Item) => Boolean(Item.Image));
-      if (OldestImgIdx === -1) break;
-      if (Queue[OldestImgIdx].Text) {
-        Queue[OldestImgIdx] = { ...Queue[OldestImgIdx], Image: null };
+    let MediaCount = Queue.filter((Item) => Boolean(Item.Image || Item.Audio)).length;
+    while (MediaCount > Constants.MaxOfflineImagesPerUser) {
+      const OldestMediaIdx = Queue.findIndex((Item) => Boolean(Item.Image || Item.Audio));
+      if (OldestMediaIdx === -1) break;
+      if (Queue[OldestMediaIdx].Text) {
+        Queue[OldestMediaIdx] = { ...Queue[OldestMediaIdx], Image: null, Audio: null, AudioDuration: 0 };
       } else {
-        Queue.splice(OldestImgIdx, 1);
+        Queue.splice(OldestMediaIdx, 1);
       }
-      ImageCount--;
+      MediaCount--;
     }
 
     while (Queue.length > Constants.MaxOfflineMessages) {

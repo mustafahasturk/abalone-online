@@ -220,15 +220,18 @@ class SocialService {
     return { Ok: true };
   }
 
-  SendDirectMessage(FromUserId, ToUserId, Text, Image = null) {
+  SendDirectMessage(FromUserId, ToUserId, Text, Image = null, Audio = null, AudioDuration = 0) {
     const FromUser = this.Users.FindById(FromUserId);
     if (!FromUser) return { Ok: false, ErrorCode: 'ProfileRequired' };
     if (!ToUserId || typeof ToUserId !== 'string') return { Ok: false, ErrorCode: 'InvalidUser' };
 
     const CleanText = Sanitizer.SanitizeText(Text, 300);
     const CleanImage = Image ? Sanitizer.SanitizeChatImage(Image) : null;
-    if (Image && !CleanImage && !CleanText) return { Ok: false, ErrorCode: 'InvalidImage' };
-    if (!CleanText && !CleanImage) return { Ok: false, ErrorCode: 'EmptyMessage' };
+    const CleanAudio = Audio ? Sanitizer.SanitizeChatAudio(Audio) : null;
+    const CleanDuration = CleanAudio ? Sanitizer.SanitizeAudioDuration(AudioDuration) : 0;
+    if (Image && !CleanImage && !CleanText && !CleanAudio) return { Ok: false, ErrorCode: 'InvalidImage' };
+    if (Audio && !CleanAudio && !CleanText && !CleanImage) return { Ok: false, ErrorCode: 'InvalidAudio' };
+    if (!CleanText && !CleanImage && !CleanAudio) return { Ok: false, ErrorCode: 'EmptyMessage' };
 
     const MessagePayload = {
       MsgId: 'dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -240,6 +243,8 @@ class SocialService {
       ToUserId,
       Text: CleanText,
       Image: CleanImage,
+      Audio: CleanAudio,
+      AudioDuration: CleanDuration,
       Timestamp: Date.now()
     };
 

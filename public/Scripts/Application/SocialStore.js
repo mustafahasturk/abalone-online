@@ -304,12 +304,12 @@
       return Changed;
     }
 
-    AppendDirectMessage(PeerId, FromMe, Text, Timestamp = Date.now(), Status = 'sent', MsgId = null, ImageId = null) {
+    AppendDirectMessage(PeerId, FromMe, Text, Timestamp = Date.now(), Status = 'sent', MsgId = null, ImageId = null, AudioId = null, AudioDuration = 0) {
       if (!this.DirectMessages[PeerId]) this.DirectMessages[PeerId] = [];
       if (MsgId && this.DirectMessages[PeerId].some((Item) => Item.MsgId === MsgId)) {
         return false;
       }
-      this.DirectMessages[PeerId].push({ MsgId, FromMe, Text, ImageId, Timestamp, Status });
+      this.DirectMessages[PeerId].push({ MsgId, FromMe, Text, ImageId, AudioId, AudioDuration, Timestamp, Status });
       if (this.DirectMessages[PeerId].length > 80) this.DirectMessages[PeerId].shift();
       this.Storage.SetJson('AbaloneDms', this.DirectMessages);
       return true;

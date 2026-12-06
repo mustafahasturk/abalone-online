@@ -433,6 +433,12 @@
         await this.Media.SaveImage(ImageId, Msg.Image);
       }
 
+      let AudioId = null;
+      if (Msg.Audio && this.Media.IsSafeAudioDataUrl(Msg.Audio)) {
+        AudioId = `aud_${Msg.MsgId || Date.now()}`;
+        await this.Media.SaveAudio(AudioId, Msg.Audio);
+      }
+
       const Added = this.Store.AppendDirectMessage(
         Msg.FromUserId,
         false,
@@ -440,7 +446,9 @@
         Msg.Timestamp,
         'sent',
         Msg.MsgId || null,
-        ImageId
+        ImageId,
+        AudioId,
+        Msg.AudioDuration || 0
       );
       if (!Added) return;
 
@@ -449,9 +457,10 @@
       } else {
         this.Store.IncrementUnreadDm(Msg.FromUserId);
         this.SocialView.UpdateBadges();
+        const AttachmentLabel = Msg.Audio ? this.I18n.Translate('VoiceMessageLabel') : this.I18n.Translate('PhotoLabel');
         const PreviewBody = Msg.Text
           ? `${Msg.FromUsername}: ${Msg.Text}`
-          : `${Msg.FromUsername}: ${this.I18n.Translate('PhotoLabel')}`;
+          : `${Msg.FromUsername}: ${AttachmentLabel}`;
         this.Notify.Notify({
           Title: this.I18n.Translate('NotifyNewMessageTitle'),
           Body: PreviewBody,
@@ -493,6 +502,11 @@
       if (Route.View === 'game' && this.Game.Mode && this.Game.GameState) {
         this.ShowGameScreen(false);
         return;
+      }
+
+      if (Route.View !== 'messages' && this.SocialView) {
+        this.SocialView.CancelVoiceRecording();
+        this.SocialView.StopActiveAudio();
       }
 
       this.El('GameView').classList.add('hidden');

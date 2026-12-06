@@ -2,7 +2,9 @@
   'use strict';
 
   const SafeImagePattern = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  const SafeAudioPattern = /^data:audio\/(webm|ogg|mp4|mpeg|aac|wav)(?:;[a-z0-9=.-]+)*;base64,[A-Za-z0-9+/=]+$/i;
   const MaxEncodedLength = 140000;
+  const MaxAudioLength = 320000;
   const MaxMemCacheEntries = 60;
 
   class MediaService {
@@ -15,6 +17,51 @@
 
     IsSafeImageDataUrl(Value) {
       return typeof Value === 'string' && Value.length > 0 && Value.length <= 150000 && SafeImagePattern.test(Value);
+    }
+
+    IsSafeAudioDataUrl(Value) {
+      return typeof Value === 'string' && Value.length > 0 && Value.length <= MaxAudioLength && SafeAudioPattern.test(Value);
+    }
+
+    PickSupportedAudioMime() {
+      if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+      const Candidates = [
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/mp4',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus'
+      ];
+      for (const Mime of Candidates) {
+        if (MediaRecorder.isTypeSupported(Mime)) return Mime;
+      }
+      return '';
+    }
+
+    BlobToAudioDataUrl(BlobObj) {
+      return new Promise((Resolve, Reject) => {
+        if (!BlobObj || !BlobObj.size) {
+          Reject(new Error('Empty audio'));
+          return;
+        }
+        const Reader = new FileReader();
+        Reader.onload = () => {
+          const Raw = String(Reader.result || '').trim();
+          const Match = /^data:audio\/(webm|ogg|mp4|mpeg|aac|wav)(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$/i.exec(Raw);
+          if (!Match) {
+            Reject(new Error('Unsupported audio format'));
+            return;
+          }
+          const Clean = `data:audio/${Match[1].toLowerCase()};base64,${Match[2]}`;
+          if (Clean.length > MaxAudioLength) {
+            Reject(new Error('Audio too large'));
+            return;
+          }
+          Resolve(Clean);
+        };
+        Reader.onerror = () => Reject(new Error('Audio read failed'));
+        Reader.readAsDataURL(BlobObj);
+      });
     }
 
     CacheInMemory(Id, DataUrl) {
@@ -50,8 +97,8 @@
       return this.DbPromise;
     }
 
-    async SaveImage(Id, DataUrl) {
-      if (!Id || !this.IsSafeImageDataUrl(DataUrl)) return false;
+    async SaveMediaRecord(Id, DataUrl, IsValid) {
+      if (!Id || !IsValid(DataUrl)) return false;
       this.CacheInMemory(Id, DataUrl);
 
       const Db = await this.OpenDb();
@@ -72,7 +119,7 @@
       });
     }
 
-    async GetImage(Id) {
+    async GetMediaRecord(Id, IsValid) {
       if (!Id) return null;
       if (this.MemCache.has(Id)) return this.MemCache.get(Id);
 
@@ -85,7 +132,7 @@
           const Req = Tx.objectStore(this.StoreName).get(Id);
           Req.onsuccess = () => {
             const Record = Req.result;
-            if (Record && this.IsSafeImageDataUrl(Record.DataUrl)) {
+            if (Record && IsValid(Record.DataUrl)) {
               this.CacheInMemory(Id, Record.DataUrl);
               Resolve(Record.DataUrl);
             } else {
@@ -97,6 +144,22 @@
           Resolve(null);
         }
       });
+    }
+
+    SaveImage(Id, DataUrl) {
+      return this.SaveMediaRecord(Id, DataUrl, (Val) => this.IsSafeImageDataUrl(Val));
+    }
+
+    GetImage(Id) {
+      return this.GetMediaRecord(Id, (Val) => this.IsSafeImageDataUrl(Val));
+    }
+
+    SaveAudio(Id, DataUrl) {
+      return this.SaveMediaRecord(Id, DataUrl, (Val) => this.IsSafeAudioDataUrl(Val));
+    }
+
+    GetAudio(Id) {
+      return this.GetMediaRecord(Id, (Val) => this.IsSafeAudioDataUrl(Val));
     }
 
     async PruneOldImages(MaxCount = 150) {

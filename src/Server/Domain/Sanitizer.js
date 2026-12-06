@@ -28,6 +28,7 @@ function SanitizeName(Name) {
 
 const PresetAvatarPattern = /^preset:[0-7]$/;
 const ImageDataUrlPattern = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const AudioDataUrlPattern = /^data:audio\/(webm|ogg|mp4|mpeg|aac|wav)(?:;[a-z0-9=.-]+)*;base64,[A-Za-z0-9+/=]+$/i;
 
 function SanitizeAvatar(Avatar) {
   if (typeof Avatar !== 'string') return 'preset:0';
@@ -42,6 +43,18 @@ function SanitizeChatImage(ImageData) {
   const Trimmed = ImageData.trim();
   if (Trimmed.length === 0 || Trimmed.length > Constants.MaxChatImageLength) return null;
   return ImageDataUrlPattern.test(Trimmed) ? Trimmed : null;
+}
+
+function SanitizeChatAudio(AudioData) {
+  if (typeof AudioData !== 'string') return null;
+  const Trimmed = AudioData.trim();
+  if (Trimmed.length === 0 || Trimmed.length > Constants.MaxChatAudioLength) return null;
+  return AudioDataUrlPattern.test(Trimmed) ? Trimmed : null;
+}
+
+function SanitizeAudioDuration(Value) {
+  const Sec = Math.round(Number(Value) || 0);
+  return Math.max(0, Math.min(Constants.MaxChatAudioDuration, Sec));
 }
 
 function SanitizeText(Text, MaxLength = 220) {
@@ -63,6 +76,8 @@ module.exports = {
   SanitizeName,
   SanitizeAvatar,
   SanitizeChatImage,
+  SanitizeChatAudio,
+  SanitizeAudioDuration,
   SanitizeText,
   ValidateTimeControl,
   ValidateLayout

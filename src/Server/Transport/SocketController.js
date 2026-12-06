@@ -130,18 +130,23 @@ class SocketController {
         const ToUserId = Payload ? Payload.ToUserId : null;
         const Text = Payload ? Payload.Text : '';
         const Image = Payload ? Payload.Image : null;
+        const Audio = Payload ? Payload.Audio : null;
+        const AudioDuration = Payload ? Payload.AudioDuration : 0;
         const HasImage = Boolean(Image);
+        const HasAudio = Boolean(Audio);
         const ImageBytes = typeof Image === 'string' ? Image.length : 0;
 
-        if (HasImage && !this.CheckRate(Socket, 'image', 3, 15000, Callback)) {
+        if ((HasImage || HasAudio) && !this.CheckRate(Socket, 'image', 4, 15000, Callback)) {
           this.LogChatEvent('DM', {
             Ok: false,
             ErrorCode: 'RateLimited',
             SocketId: Socket.id,
             From: this.FormatUserRef(Socket.data.UserId),
             To: this.FormatUserRef(ToUserId),
-            HasImage: true,
-            ImageBytes
+            HasImage,
+            ImageBytes,
+            HasAudio,
+            AudioDuration
           });
           return;
         }
@@ -154,12 +159,14 @@ class SocketController {
             To: this.FormatUserRef(ToUserId),
             Text: String(Text || '').slice(0, 300),
             HasImage,
-            ImageBytes
+            ImageBytes,
+            HasAudio,
+            AudioDuration
           });
           return;
         }
 
-        const Result = this.Social.SendDirectMessage(Socket.data.UserId, ToUserId, Text, Image);
+        const Result = this.Social.SendDirectMessage(Socket.data.UserId, ToUserId, Text, Image, Audio, AudioDuration);
         this.LogChatEvent('DM', {
           Ok: Boolean(Result && Result.Ok),
           ErrorCode: Result && Result.ErrorCode ? Result.ErrorCode : null,
@@ -170,7 +177,9 @@ class SocketController {
           To: this.FormatUserRef(ToUserId),
           Text: Result && Result.Message ? Result.Message.Text : String(Text || '').slice(0, 300),
           HasImage: Result && Result.Message ? Boolean(Result.Message.Image) : HasImage,
-          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes
+          ImageBytes: Result && Result.Message && Result.Message.Image ? Result.Message.Image.length : ImageBytes,
+          HasAudio: Result && Result.Message ? Boolean(Result.Message.Audio) : HasAudio,
+          AudioDuration: Result && Result.Message ? (Result.Message.AudioDuration || 0) : AudioDuration
         });
         if (Result && Result.Ok && Result.Message && Result.Message.Image) {
           this.LogChatImage(Result.Message.MsgId, Result.Message.Image);

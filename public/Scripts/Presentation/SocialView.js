@@ -25,6 +25,17 @@
       this.TempAvatar = this.Store.Avatar;
       this.PendingProfileAction = null;
       this.PendingDmImage = null;
+      this.PendingDmAudio = null;
+      this.PendingDmAudioDuration = 0;
+      this.VoiceRecorder = null;
+      this.VoiceStream = null;
+      this.VoiceChunks = [];
+      this.VoiceTimer = null;
+      this.VoiceStartedAt = 0;
+      this.VoiceCancelled = false;
+      this.ActiveAudioEl = null;
+      this.ActiveAudioReset = null;
+      this.PreviewAudioEl = null;
       this.ActiveUsers = [];
       this.ActiveUsersTimer = null;
 
@@ -402,6 +413,13 @@
       });
     }
 
+    FormatDuration(Seconds) {
+      const Total = Math.max(0, Math.round(Number(Seconds) || 0));
+      const Mins = Math.floor(Total / 60);
+      const Secs = Total % 60;
+      return `${Mins}:${Secs < 10 ? '0' : ''}${Secs}`;
+    }
+
     FormatLastMessagePreview(Messages, FallbackText) {
       const Last = Messages.length ? Messages[Messages.length - 1] : null;
       if (!Last) return FallbackText;
@@ -409,6 +427,10 @@
         return Last.Text
           ? `${this.I18n.Translate('PhotoLabel')}: ${Last.Text}`
           : this.I18n.Translate('PhotoLabel');
+      }
+      if (Last.AudioId) {
+        const AudioLabel = `${this.I18n.Translate('VoiceMessageLabel')} (${this.FormatDuration(Last.AudioDuration || 0)})`;
+        return Last.Text ? `${AudioLabel}: ${Last.Text}` : AudioLabel;
       }
       return Last.Text || FallbackText;
     }
@@ -505,7 +527,11 @@
       this.ActiveThreadType = null;
       this.ActiveGroupId = null;
       if (this.El('DmWorkspace')) this.El('DmWorkspace').classList.remove('chat-open');
+      this.CancelVoiceRecording();
+      this.ClearPendingDmAudio();
+      this.StopActiveAudio();
       this.ClearPendingDmImage();
+      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.add('hidden');
       if (this.El('BtnDmChallenge')) this.El('BtnDmChallenge').classList.add('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.add('hidden');
       if (this.El('DmForm')) this.El('DmForm').classList.add('hidden');
@@ -519,6 +545,9 @@
     }
 
     OpenDmWith(PeerId) {
+      this.CancelVoiceRecording();
+      this.ClearPendingDmAudio();
+      this.StopActiveAudio();
       this.ActiveThreadType = 'dm';
       this.ActiveGroupId = null;
       this.ActiveDmPeerId = PeerId;
@@ -534,6 +563,9 @@
     OpenGroupChat(GroupId) {
       const Group = this.Store.GetGroup(GroupId);
       if (!Group) return;
+      this.CancelVoiceRecording();
+      this.ClearPendingDmAudio();
+      this.StopActiveAudio();
       this.ActiveThreadType = 'group';
       this.ActiveGroupId = GroupId;
       this.ActiveDmPeerId = null;
@@ -587,6 +619,22 @@
           });
         }
 
+        if (Msg.AudioId && !IsGroup && this.Media) {
+          const AudioWrap = document.createElement('div');
+          AudioWrap.className = 'dm-audio-wrap';
+          Bubble.appendChild(AudioWrap);
+          this.Media.GetAudio(Msg.AudioId).then((DataUrl) => {
+            if (DataUrl) {
+              AudioWrap.appendChild(this.CreateVoicePlayerElement(DataUrl, Msg.AudioDuration || 0));
+            } else {
+              const Fallback = document.createElement('span');
+              Fallback.className = 'dm-img-expired';
+              Fallback.textContent = this.I18n.Translate('AudioExpiredLocal');
+              AudioWrap.appendChild(Fallback);
+            }
+          });
+        }
+
         if (Msg.Text) {
           const TextSpan = document.createElement('div');
           TextSpan.textContent = Msg.Text;
@@ -617,6 +665,7 @@
       this.UpdateDmHeaderStatus(PeerId);
       this.El('BtnDmChallenge').classList.remove('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.add('hidden');
+      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.remove('hidden');
       this.El('DmForm').classList.remove('hidden');
       const Box = this.El('DmMessagesBox');
       this.RenderMessagesList(Box, this.Store.DirectMessages[PeerId] || [], false);
@@ -634,6 +683,7 @@
       this.El('DmPeerStatus').textContent = `${Members.length}/3 · ${Members.map((M) => M.Username).join(', ')}`;
       this.El('BtnDmChallenge').classList.add('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.remove('hidden');
+      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.add('hidden');
       if (this.El('DmOfflineBanner')) this.El('DmOfflineBanner').classList.add('hidden');
       this.El('DmForm').classList.remove('hidden');
       const Box = this.El('DmMessagesBox');
@@ -872,6 +922,294 @@
       if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.add('hidden');
       if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = '';
       if (this.El('DmImageFile')) this.El('DmImageFile').value = '';
+    }
+
+    StopVoiceStream() {
+      if (this.VoiceStream) {
+        this.VoiceStream.getTracks().forEach((Track) => {
+          try { Track.stop(); } catch (_) {}
+        });
+        this.VoiceStream = null;
+      }
+      clearInterval(this.VoiceTimer);
+      this.VoiceTimer = null;
+      if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.remove('recording');
+    }
+
+    StopActiveAudio() {
+      if (this.ActiveAudioEl) {
+        try {
+          this.ActiveAudioEl.pause();
+          this.ActiveAudioEl.currentTime = 0;
+        } catch (_) {}
+        this.ActiveAudioEl = null;
+      }
+      if (typeof this.ActiveAudioReset === 'function') {
+        this.ActiveAudioReset();
+        this.ActiveAudioReset = null;
+      }
+    }
+
+    ClearPendingDmAudio() {
+      this.StopActiveAudio();
+      if (this.PreviewAudioEl) {
+        try { this.PreviewAudioEl.pause(); } catch (_) {}
+        this.PreviewAudioEl = null;
+      }
+      this.PendingDmAudio = null;
+      this.PendingDmAudioDuration = 0;
+      if (!this.VoiceRecorder || this.VoiceRecorder.state !== 'recording') {
+        if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.add('hidden');
+        if (this.El('DmVoicePreviewState')) this.El('DmVoicePreviewState').classList.add('hidden');
+        if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+      }
+      const PlayBtn = this.El('BtnPreviewDmVoicePlay');
+      if (PlayBtn) {
+        PlayBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+      }
+    }
+
+    CancelVoiceRecording() {
+      if (this.VoiceRecorder && this.VoiceRecorder.state === 'recording') {
+        this.VoiceCancelled = true;
+        try { this.VoiceRecorder.stop(); } catch (_) {}
+      }
+      this.VoiceRecorder = null;
+      this.VoiceChunks = [];
+      this.StopVoiceStream();
+      if (!this.PendingDmAudio) {
+        if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.add('hidden');
+        if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+      }
+    }
+
+    StopVoiceRecording(Cancel = false) {
+      if (!this.VoiceRecorder || this.VoiceRecorder.state !== 'recording') {
+        this.StopVoiceStream();
+        return;
+      }
+      this.VoiceCancelled = Boolean(Cancel);
+      try {
+        this.VoiceRecorder.stop();
+      } catch (_) {
+        this.StopVoiceStream();
+      }
+    }
+
+    async StartVoiceRecording() {
+      if (this.ActiveThreadType !== 'dm') return;
+      if (this.VoiceRecorder && this.VoiceRecorder.state === 'recording') {
+        this.StopVoiceRecording(false);
+        return;
+      }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof MediaRecorder === 'undefined') {
+        this.ShowToast(this.I18n.Translate('ToastVoiceUnsupported'));
+        return;
+      }
+
+      this.ClearPendingDmAudio();
+
+      try {
+        const Stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        this.VoiceStream = Stream;
+        this.VoiceChunks = [];
+        this.VoiceCancelled = false;
+
+        const PreferredMime = this.Media ? this.Media.PickSupportedAudioMime() : '';
+        let Recorder;
+        try {
+          const Opts = { audioBitsPerSecond: 32000 };
+          if (PreferredMime) Opts.mimeType = PreferredMime;
+          Recorder = new MediaRecorder(Stream, Opts);
+        } catch (_) {
+          Recorder = new MediaRecorder(Stream);
+        }
+
+        this.VoiceRecorder = Recorder;
+        this.VoiceStartedAt = Date.now();
+
+        Recorder.ondataavailable = (Ev) => {
+          if (Ev && Ev.data && Ev.data.size > 0) {
+            this.VoiceChunks.push(Ev.data);
+          }
+        };
+
+        Recorder.onerror = () => {
+          this.StopVoiceStream();
+          this.VoiceRecorder = null;
+          this.ShowToast(this.I18n.Translate('ToastVoiceError'));
+        };
+
+        Recorder.onstop = async () => {
+          const WasCancelled = this.VoiceCancelled;
+          const ElapsedSec = Math.max(1, Math.round((Date.now() - this.VoiceStartedAt) / 1000));
+          const BlobType = (Recorder.mimeType || PreferredMime || 'audio/webm').split(';')[0];
+          const Chunks = this.VoiceChunks.slice();
+          this.VoiceChunks = [];
+          this.VoiceRecorder = null;
+          this.StopVoiceStream();
+
+          if (WasCancelled || Chunks.length === 0 || this.ActiveThreadType !== 'dm') {
+            if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.add('hidden');
+            if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+            return;
+          }
+
+          try {
+            const RawBlob = new Blob(Chunks, { type: BlobType });
+            const DataUrl = await this.Media.BlobToAudioDataUrl(RawBlob);
+            this.PendingDmAudio = DataUrl;
+            this.PendingDmAudioDuration = Math.min(45, ElapsedSec);
+            if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+            if (this.El('DmVoicePreviewState')) this.El('DmVoicePreviewState').classList.remove('hidden');
+            if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.remove('hidden');
+            if (this.El('DmVoicePreviewLabel')) {
+              this.El('DmVoicePreviewLabel').textContent = `${this.I18n.Translate('VoiceReadyHint')} (${this.FormatDuration(this.PendingDmAudioDuration)})`;
+            }
+          } catch (Err) {
+            if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.add('hidden');
+            if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+            const ErrKey = Err && Err.message === 'Audio too large' ? 'ToastAudioTooLarge' : 'ToastVoiceError';
+            this.ShowToast(this.I18n.Translate(ErrKey));
+          }
+        };
+
+        if (this.El('DmVoicePreviewState')) this.El('DmVoicePreviewState').classList.add('hidden');
+        if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.remove('hidden');
+        if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.remove('hidden');
+        if (this.El('DmVoiceTimer')) this.El('DmVoiceTimer').textContent = '0:00';
+        if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.add('recording');
+
+        Recorder.start();
+        this.VoiceTimer = setInterval(() => {
+          const Sec = Math.floor((Date.now() - this.VoiceStartedAt) / 1000);
+          if (this.El('DmVoiceTimer')) this.El('DmVoiceTimer').textContent = this.FormatDuration(Sec);
+          if (Sec >= 45) {
+            this.StopVoiceRecording(false);
+          }
+        }, 250);
+      } catch (Err) {
+        this.StopVoiceStream();
+        const Denied = Err && (Err.name === 'NotAllowedError' || Err.name === 'PermissionDeniedError');
+        this.ShowToast(this.I18n.Translate(Denied ? 'ToastMicDenied' : 'ToastVoiceError'));
+      }
+    }
+
+    CreateVoicePlayerElement(DataUrl, DurationSec = 0) {
+      const PlayIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+      const PauseIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+
+      const Player = document.createElement('div');
+      Player.className = 'voice-player';
+
+      const PlayBtn = document.createElement('button');
+      PlayBtn.type = 'button';
+      PlayBtn.className = 'voice-play-btn';
+      PlayBtn.innerHTML = PlayIcon;
+
+      const Track = document.createElement('div');
+      Track.className = 'voice-track';
+      const Fill = document.createElement('div');
+      Fill.className = 'voice-fill';
+      Track.appendChild(Fill);
+
+      const DurEl = document.createElement('span');
+      DurEl.className = 'voice-dur';
+      DurEl.textContent = this.FormatDuration(DurationSec);
+
+      Player.appendChild(PlayBtn);
+      Player.appendChild(Track);
+      Player.appendChild(DurEl);
+
+      const AudioEl = new Audio(DataUrl);
+      AudioEl.preload = 'metadata';
+
+      const ResetUi = () => {
+        PlayBtn.innerHTML = PlayIcon;
+        Fill.style.width = '0%';
+        DurEl.textContent = this.FormatDuration(DurationSec || (Number.isFinite(AudioEl.duration) ? AudioEl.duration : 0));
+      };
+
+      AudioEl.addEventListener('loadedmetadata', () => {
+        if (!DurationSec && Number.isFinite(AudioEl.duration)) {
+          DurEl.textContent = this.FormatDuration(AudioEl.duration);
+        }
+      });
+
+      AudioEl.addEventListener('timeupdate', () => {
+        const Total = (Number.isFinite(AudioEl.duration) && AudioEl.duration > 0) ? AudioEl.duration : Math.max(1, DurationSec);
+        const Pct = Math.min(100, Math.max(0, (AudioEl.currentTime / Total) * 100));
+        Fill.style.width = `${Pct.toFixed(1)}%`;
+        DurEl.textContent = this.FormatDuration(AudioEl.currentTime);
+      });
+
+      AudioEl.addEventListener('ended', () => {
+        if (this.ActiveAudioEl === AudioEl) {
+          this.ActiveAudioEl = null;
+          this.ActiveAudioReset = null;
+        }
+        ResetUi();
+      });
+
+      PlayBtn.addEventListener('click', () => {
+        if (this.ActiveAudioEl === AudioEl && !AudioEl.paused) {
+          AudioEl.pause();
+          PlayBtn.innerHTML = PlayIcon;
+          return;
+        }
+        if (this.ActiveAudioEl && this.ActiveAudioEl !== AudioEl) {
+          this.StopActiveAudio();
+        }
+        this.ActiveAudioEl = AudioEl;
+        this.ActiveAudioReset = ResetUi;
+        PlayBtn.innerHTML = PauseIcon;
+        AudioEl.play().catch(() => {
+          this.StopActiveAudio();
+        });
+      });
+
+      Track.addEventListener('click', (Ev) => {
+        const Total = (Number.isFinite(AudioEl.duration) && AudioEl.duration > 0) ? AudioEl.duration : 0;
+        if (!Total) return;
+        const Rect = Track.getBoundingClientRect();
+        if (Rect.width <= 0) return;
+        const Ratio = Math.min(1, Math.max(0, (Ev.clientX - Rect.left) / Rect.width));
+        AudioEl.currentTime = Ratio * Total;
+      });
+
+      return Player;
+    }
+
+    TogglePreviewVoice() {
+      if (!this.PendingDmAudio) return;
+      const PlayBtn = this.El('BtnPreviewDmVoicePlay');
+      const PlayIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+      const PauseIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+
+      if (this.ActiveAudioEl && this.ActiveAudioEl === this.PreviewAudioEl && !this.ActiveAudioEl.paused) {
+        this.ActiveAudioEl.pause();
+        if (PlayBtn) PlayBtn.innerHTML = PlayIcon;
+        return;
+      }
+
+      this.StopActiveAudio();
+      const AudioEl = new Audio(this.PendingDmAudio);
+      this.PreviewAudioEl = AudioEl;
+      this.ActiveAudioEl = AudioEl;
+      this.ActiveAudioReset = () => {
+        if (PlayBtn) PlayBtn.innerHTML = PlayIcon;
+      };
+      AudioEl.addEventListener('ended', () => {
+        if (this.ActiveAudioEl === AudioEl) {
+          this.ActiveAudioEl = null;
+          this.ActiveAudioReset = null;
+        }
+        if (PlayBtn) PlayBtn.innerHTML = PlayIcon;
+      });
+      if (PlayBtn) PlayBtn.innerHTML = PauseIcon;
+      AudioEl.play().catch(() => {
+        this.StopActiveAudio();
+      });
     }
 
     async AttachDmImageFile(FileObj) {
@@ -1221,6 +1559,21 @@
       if (this.El('BtnClearDmImage')) {
         this.El('BtnClearDmImage').addEventListener('click', () => this.ClearPendingDmImage());
       }
+      if (this.El('BtnRecordDmVoice')) {
+        this.El('BtnRecordDmVoice').addEventListener('click', () => this.StartVoiceRecording());
+      }
+      if (this.El('BtnStopDmVoice')) {
+        this.El('BtnStopDmVoice').addEventListener('click', () => this.StopVoiceRecording(false));
+      }
+      if (this.El('BtnCancelDmVoice')) {
+        this.El('BtnCancelDmVoice').addEventListener('click', () => this.CancelVoiceRecording());
+      }
+      if (this.El('BtnPreviewDmVoicePlay')) {
+        this.El('BtnPreviewDmVoicePlay').addEventListener('click', () => this.TogglePreviewVoice());
+      }
+      if (this.El('BtnClearDmVoice')) {
+        this.El('BtnClearDmVoice').addEventListener('click', () => this.ClearPendingDmAudio());
+      }
       this.El('DmInput').addEventListener('paste', (Ev) => {
         const Items = Ev.clipboardData && Ev.clipboardData.items;
         if (!Items) return;
@@ -1242,14 +1595,17 @@
         const TargetId = IsGroup ? this.ActiveGroupId : this.ActiveDmPeerId;
         const Text = this.El('DmInput').value.trim();
         const Img = this.PendingDmImage;
-        if (!TargetId || (!Text && !Img)) return;
+        const AudioData = IsGroup ? null : this.PendingDmAudio;
+        const AudioDuration = IsGroup ? 0 : (this.PendingDmAudioDuration || 0);
+        if (!TargetId || (!Text && !Img && !AudioData)) return;
 
         this.RequireProfile(async () => {
           this.El('DmInput').value = '';
           this.ClearPendingDmImage();
+          if (AudioData) this.ClearPendingDmAudio();
           const Res = IsGroup
             ? await this.Online.SendGroupMessage(TargetId, Text, Img, this.Store.GetGroup(TargetId))
-            : await this.Online.SendDirectMessage(TargetId, Text, Img);
+            : await this.Online.SendDirectMessage(TargetId, Text, Img, AudioData, AudioDuration);
           if (Res.Ok) {
             const Status = Res.Queued ? 'queued' : 'sent';
             const MsgId = Res.Message && Res.Message.MsgId
@@ -1259,6 +1615,11 @@
             if (Img && this.Media) {
               ImageId = `img_${MsgId}`;
               await this.Media.SaveImage(ImageId, Img);
+            }
+            let AudioId = null;
+            if (AudioData && this.Media) {
+              AudioId = `aud_${MsgId}`;
+              await this.Media.SaveAudio(AudioId, AudioData);
             }
             if (IsGroup) {
               this.Store.AppendGroupMessage(TargetId, {
@@ -1273,7 +1634,7 @@
               });
               this.RenderGroupConversation(TargetId);
             } else {
-              this.Store.AppendDirectMessage(TargetId, true, Text, Date.now(), Status, MsgId, ImageId);
+              this.Store.AppendDirectMessage(TargetId, true, Text, Date.now(), Status, MsgId, ImageId, AudioId, AudioDuration);
               this.RenderDmConversation(TargetId);
             }
             this.RenderDmThreads();
@@ -1285,7 +1646,17 @@
               if (this.El('DmImagePreviewThumb')) this.El('DmImagePreviewThumb').src = Img;
               if (this.El('DmImagePreview')) this.El('DmImagePreview').classList.remove('hidden');
             }
-            if (Res.ErrorCode === 'RateLimited' || Res.ErrorCode === 'InvalidImage') {
+            if (AudioData && !IsGroup) {
+              this.PendingDmAudio = AudioData;
+              this.PendingDmAudioDuration = AudioDuration;
+              if (this.El('DmVoiceRecState')) this.El('DmVoiceRecState').classList.add('hidden');
+              if (this.El('DmVoicePreviewState')) this.El('DmVoicePreviewState').classList.remove('hidden');
+              if (this.El('DmVoiceBar')) this.El('DmVoiceBar').classList.remove('hidden');
+              if (this.El('DmVoicePreviewLabel')) {
+                this.El('DmVoicePreviewLabel').textContent = `${this.I18n.Translate('VoiceReadyHint')} (${this.FormatDuration(AudioDuration)})`;
+              }
+            }
+            if (Res.ErrorCode === 'RateLimited' || Res.ErrorCode === 'InvalidImage' || Res.ErrorCode === 'InvalidAudio') {
               this.ShowToast(this.I18n.TranslateError(Res.ErrorCode));
             } else {
               this.ShowToast(this.I18n.Translate('DmSendOfflineError'));

@@ -15,6 +15,8 @@ module.exports = {
   MaxChatHistory: 50,
   MaxRoomImagesInHistory: 8,
   MaxChatImageLength: 150000,
+  MaxChatAudioLength: 320000,
+  MaxChatAudioDuration: 45,
   MaxOfflineInboxUsers: 2000,
   MaxOfflineMessages: 30,
   MaxOfflineImagesPerUser: 4,
@@ -23,6 +25,6 @@ module.exports = {
   MaxGroupMembers: 3,
   MaxOfflineGroupEvents: 20,
   OfflineInboxTtlMs: 24 * 60 * 60 * 1000,
-  SocketMaxBufferSize: 256 * 1024,
+  SocketMaxBufferSize: 512 * 1024,
   RoomCodeAlphabet: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 };
