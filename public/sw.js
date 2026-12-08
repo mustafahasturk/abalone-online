@@ -1,4 +1,4 @@
-const CacheName = 'abalone-v16';
+const CacheName = 'abalone-v17';
 const CoreAssets = [
   '/',
   '/index.html',
@@ -16,6 +16,7 @@ const CoreAssets = [
   '/Scripts/Application/RouterService.js',
   '/Scripts/Application/GameController.js',
   '/Scripts/Presentation/BoardRenderer.js',
+  '/Scripts/Presentation/MessageHelper.js',
   '/Scripts/Presentation/SocialView.js',
   '/Scripts/Presentation/GameView.js',
   '/Scripts/AppBootstrap.js',

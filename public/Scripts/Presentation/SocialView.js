@@ -2,6 +2,7 @@
   'use strict';
 
   const Social = Root.AbaloneSocial;
+  const MessageHelper = Root.MessageHelper;
 
   class SocialView {
     constructor(Store, I18n, Online, Router, GameCtrl, Media, Notify, Actions) {
@@ -658,8 +659,15 @@
         }
 
         if (Msg.Text) {
+          Bubble.dataset.copyText = Msg.Text;
+          Bubble.classList.add('msg-copyable');
           const TextSpan = document.createElement('div');
-          TextSpan.textContent = Msg.Text;
+          TextSpan.className = 'dm-bubble-text';
+          if (MessageHelper) {
+            MessageHelper.RenderMessageText(TextSpan, Msg.Text);
+          } else {
+            TextSpan.textContent = Msg.Text;
+          }
           Bubble.appendChild(TextSpan);
         }
 
@@ -1563,6 +1571,13 @@
 
       this.El('BtnRefreshFriends').addEventListener('click', () => this.RefreshFriendsStatuses());
       this.El('BtnDmBack').addEventListener('click', () => this.El('DmWorkspace').classList.remove('chat-open'));
+
+      if (MessageHelper && this.El('DmMessagesBox')) {
+        MessageHelper.AttachLongPressCopy(this.El('DmMessagesBox'), {
+          OnCopied: () => this.ShowToast(this.I18n.Translate('ToastMessageCopied')),
+          OnError: () => this.ShowToast(this.I18n.Translate('ToastCopyFailed'))
+        });
+      }
 
       this.El('BtnDmChallenge').addEventListener('click', () => {
         if (!this.ActiveDmPeerId) return;

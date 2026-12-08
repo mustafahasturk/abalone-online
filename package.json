@@ -24,7 +24,7 @@
   ],
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/Engine.test.js"
+    "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=18.0.0"

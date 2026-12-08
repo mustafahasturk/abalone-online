@@ -382,7 +382,9 @@
       ActiveMatchBadge: 'Live Match',
       SpectatingShortBadge: 'Watching',
       ActiveGameVs: 'vs {Name}',
-      ReturnToActiveMatch: 'Active match in progress — Tap to return'
+      ReturnToActiveMatch: 'Active match in progress — Tap to return',
+      ToastMessageCopied: 'Message copied.',
+      ToastCopyFailed: 'Could not copy message.'
     },
     tr: {
       NavPlay: 'Oyna',
@@ -764,7 +766,9 @@
       ActiveMatchBadge: 'Aktif Maç',
       SpectatingShortBadge: 'İzleniyor',
       ActiveGameVs: '{Name} ile maç',
-      ReturnToActiveMatch: 'Devam eden maçın var — Dönmek için dokun'
+      ReturnToActiveMatch: 'Devam eden maçın var — Dönmek için dokun',
+      ToastMessageCopied: 'Mesaj kopyalandı.',
+      ToastCopyFailed: 'Mesaj kopyalanamadı.'
     }
   };
 

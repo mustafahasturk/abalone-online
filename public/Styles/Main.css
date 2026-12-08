@@ -1351,6 +1351,45 @@ a { color: inherit; text-decoration: none; }
 .chat-msg strong { color: var(--accent); margin-right: 6px; }
 .chat-msg.opp strong { color: var(--accent-blue); }
 
+.msg-copyable {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.14s ease, filter 0.14s ease, background-color 0.18s ease;
+}
+.dm-bubble.msg-copyable.is-pressing {
+  transform: scale(0.985);
+  filter: brightness(0.93);
+}
+.dm-bubble.msg-copyable.is-copied {
+  filter: brightness(1.08);
+}
+.chat-msg.msg-copyable {
+  border-radius: 6px;
+  padding: 2px 5px;
+  margin: -2px -5px;
+}
+.chat-msg.msg-copyable.is-pressing {
+  background: var(--surface-2);
+}
+.chat-msg.msg-copyable.is-copied {
+  background: rgba(129, 182, 76, 0.18);
+}
+
+.msg-link {
+  color: var(--accent-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+}
+.msg-link:hover { opacity: 0.85; }
+.dm-bubble.me .msg-link {
+  color: #fff;
+  font-weight: 500;
+}
+
 .quick-phrases {
   display: flex;
   flex-wrap: wrap;

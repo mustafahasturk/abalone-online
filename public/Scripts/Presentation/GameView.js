@@ -3,6 +3,7 @@
 
   const Engine = Root.AbaloneEngine;
   const Social = Root.AbaloneSocial;
+  const MessageHelper = Root.MessageHelper;
 
   class GameView {
     constructor(GameCtrl, Renderer, Store, I18n, Online, Media, Actions) {
@@ -136,8 +137,14 @@
       }
 
       if (Msg.Text) {
+        Div.dataset.copyText = Msg.Text;
+        Div.classList.add('msg-copyable');
         const TextNode = document.createElement('span');
-        TextNode.textContent = Msg.Text;
+        if (MessageHelper) {
+          MessageHelper.RenderMessageText(TextNode, Msg.Text);
+        } else {
+          TextNode.textContent = Msg.Text;
+        }
         Div.appendChild(TextNode);
       }
 
@@ -616,6 +623,13 @@
         this.El('MobileUnreadDot').classList.add('hidden');
       });
       this.El('BtnCloseDrawer').addEventListener('click', () => this.El('GameSidePanel').classList.remove('open'));
+
+      if (MessageHelper && this.El('ChatMessages')) {
+        MessageHelper.AttachLongPressCopy(this.El('ChatMessages'), {
+          OnCopied: () => this.ShowToast(this.I18n.Translate('ToastMessageCopied')),
+          OnError: () => this.ShowToast(this.I18n.Translate('ToastCopyFailed'))
+        });
+      }
 
       document.querySelectorAll('.side-tab').forEach((Tab) => {
         Tab.addEventListener('click', () => this.SetActiveSideTab(Tab.dataset.side));
