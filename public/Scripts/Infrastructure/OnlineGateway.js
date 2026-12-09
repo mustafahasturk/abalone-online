@@ -33,10 +33,23 @@
         else this.MeasurePing();
       });
 
+      const SyncBackgroundState = () => {
+        if (this.Mode === 'socket' && this.Socket && this.Socket.connected) {
+          this.Socket.emit('SetAppBackground', { Backgrounded: Boolean(document.hidden) });
+        }
+      };
+
       document.addEventListener('visibilitychange', () => {
+        SyncBackgroundState();
         if (document.hidden || this.Mode !== 'socket' || !this.Socket) return;
         if (!this.Socket.connected) this.Socket.connect();
         else this.MeasurePing();
+      });
+
+      Root.addEventListener('pagehide', () => {
+        if (this.Mode === 'socket' && this.Socket && this.Socket.connected) {
+          this.Socket.emit('SetAppBackground', { Backgrounded: true });
+        }
       });
     }
 
@@ -252,7 +265,11 @@
 
     RegisterUser(Profile, OnAck = null) {
       if (this.Mode === 'socket' && this.Socket && this.Socket.connected) {
-        this.Socket.emit('RegisterUser', Profile, (Res) => {
+        const Payload = {
+          ...Profile,
+          Backgrounded: typeof document !== 'undefined' ? Boolean(document.hidden) : false
+        };
+        this.Socket.emit('RegisterUser', Payload, (Res) => {
           if (Res && Res.Ok && Res.VapidPublicKey) {
             this.VapidPublicKey = Res.VapidPublicKey;
           }
@@ -261,9 +278,18 @@
       }
     }
 
-    SavePushSubscription(Subscription, Locale) {
+    async FetchVapidPublicKey() {
+      if (this.VapidPublicKey) return this.VapidPublicKey;
+      const Res = await this.EmitWithAck('GetVapidPublicKey', {});
+      if (Res && Res.Ok && Res.VapidPublicKey) {
+        this.VapidPublicKey = Res.VapidPublicKey;
+      }
+      return this.VapidPublicKey;
+    }
+
+    SavePushSubscription(Subscription, Locale, UserId = null) {
       if (!Subscription) return Promise.resolve({ Ok: false });
-      return this.EmitWithAck('SavePushSubscription', { Subscription, Locale });
+      return this.EmitWithAck('SavePushSubscription', { Subscription, Locale, UserId });
     }
 
     RemovePushSubscription(Endpoint) {

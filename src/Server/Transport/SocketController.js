@@ -83,15 +83,27 @@ class SocketController {
         if (typeof Callback === 'function') Callback(Result);
       });
 
+      Socket.on('GetVapidPublicKey', (Payload, Callback) => {
+        if (typeof Callback === 'function') {
+          Callback({ Ok: true, VapidPublicKey: this.Push ? this.Push.GetPublicKey() : null });
+        }
+      });
+
+      Socket.on('SetAppBackground', (Payload) => {
+        if (Socket.data.UserId) {
+          this.Social.SetUserBackground(Socket.data.UserId, Boolean(Payload && Payload.Backgrounded));
+        }
+      });
+
       Socket.on('SavePushSubscription', (Payload, Callback) => {
         if (!this.CheckRate(Socket, 'action', 10, 15000, Callback)) return;
-        const UserId = Socket.data.UserId;
-        if (!UserId || !this.Push || !this.Push.Repo) {
+        const RawUserId = Socket.data.UserId || (Payload && typeof Payload.UserId === 'string' ? Payload.UserId.trim().slice(0, 40) : '');
+        if (!RawUserId || !this.Push || !this.Push.Repo) {
           if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'ProfileRequired' });
           return;
         }
         const Saved = this.Push.Repo.SaveSubscription(
-          UserId,
+          RawUserId,
           Payload ? Payload.Subscription : null,
           Payload ? Payload.Locale : 'en'
         );

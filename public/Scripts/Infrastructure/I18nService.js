@@ -415,7 +415,8 @@
       ErrTransferNotFound: 'Transfer code not found or already used.',
       ErrTransferExpired: 'Transfer code has expired.',
       ErrTransferInvalidData: 'Could not package account data.',
-      ErrTransferFailed: 'Could not generate transfer code.'
+      ErrTransferFailed: 'Could not generate transfer code.',
+      ToastPushSyncRetry: 'Permission granted, waiting for server sync.'
     },
     tr: {
       NavPlay: 'Oyna',
@@ -830,7 +831,8 @@
       ErrTransferNotFound: 'Aktarım kodu bulunamadı veya daha önce kullanıldı.',
       ErrTransferExpired: 'Aktarım kodunun süresi doldu.',
       ErrTransferInvalidData: 'Hesap verisi paketlenemedi.',
-      ErrTransferFailed: 'Aktarım kodu oluşturulamadı.'
+      ErrTransferFailed: 'Aktarım kodu oluşturulamadı.',
+      ToastPushSyncRetry: 'İzin verildi, sunucu bağlantısı bekleniyor.'
     }
   };
 

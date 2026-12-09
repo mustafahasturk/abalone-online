@@ -2,6 +2,8 @@ const Test = require('node:test');
 const Assert = require('node:assert/strict');
 const PushRepository = require('../src/Server/Repositories/PushRepository');
 const PushService = require('../src/Server/Services/PushService');
+const UserRepository = require('../src/Server/Repositories/UserRepository');
+const SocialService = require('../src/Server/Services/SocialService');
 
 function CreateSub(Suffix = '1') {
   return {
@@ -72,4 +74,38 @@ Test('PushService sends localized payloads and prunes expired 410 subscriptions'
   Assert.equal(Sent[0].Payload.Title, 'Yeni Mesaj');
   Assert.equal(Repo.GetByUserId('u_tr').length, 1);
   Assert.equal(Repo.GetByUserId('u_tr')[0].Subscription.endpoint, 'https://push.example.com/sub/tr1');
+});
+
+Test('SocialService triggers Web Push when target socket is backgrounded', async () => {
+  const PushRepo = new PushRepository();
+  PushRepo.SaveSubscription('u_ios', CreateSub('ios1'), 'tr');
+
+  const Delivered = [];
+  const MockTransport = {
+    generateVAPIDKeys: () => ({ publicKey: 'pub_test', privateKey: 'priv_test' }),
+    setVapidDetails: () => {},
+    sendNotification: async (Sub, Body) => {
+      Delivered.push({ Endpoint: Sub.endpoint, Payload: JSON.parse(Body) });
+    }
+  };
+
+  const PushSvc = new PushService(PushRepo, { Transport: MockTransport, SilentLog: true });
+  const UserRepo = new UserRepository();
+  const Emitted = [];
+  const Emitter = {
+    Broadcast: () => {},
+    ToSocket: (Sid, Ev, Data) => Emitted.push({ Sid, Ev, Data })
+  };
+  const SocialSvc = new SocialService(UserRepo, Emitter, null, null, PushSvc);
+
+  SocialSvc.RegisterUser({ id: 'sock_sender', data: {} }, { UserId: 'u_sender', Username: 'Mustafa' });
+  SocialSvc.RegisterUser({ id: 'sock_ios', data: {} }, { UserId: 'u_ios', Username: 'Arkadas', Backgrounded: true });
+
+  const Res = SocialSvc.SendDirectMessage('u_sender', 'u_ios', 'Selam iOS!');
+  Assert.equal(Res.Ok, true);
+  Assert.equal(Emitted.some((E) => E.Sid === 'sock_ios' && E.Ev === 'DirectMessageReceived'), true);
+
+  await new Promise((R) => setTimeout(R, 10));
+  Assert.equal(Delivered.length, 1);
+  Assert.equal(Delivered[0].Payload.Body, 'Mustafa: Selam iOS!');
 });

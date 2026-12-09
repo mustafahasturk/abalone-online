@@ -9,6 +9,7 @@
       this.Timer = null;
       this.CurrentAction = null;
       this.Bound = false;
+      this.PushSynced = false;
     }
 
     IsSupported() {
@@ -89,7 +90,7 @@
       }
 
       const Backgrounded = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
-      if (this.IsDesktopEnabled() && Backgrounded) {
+      if (this.IsDesktopEnabled() && Backgrounded && !(this.PushSynced && document.hidden)) {
         this.ShowSystemNotification(Title, Body, Url, Tag);
       }
     }
@@ -241,9 +242,11 @@
     }
 
     IsPushSupported() {
+      const HasPushManager = typeof Root.PushManager !== 'undefined'
+        || (typeof ServiceWorkerRegistration !== 'undefined' && 'pushManager' in ServiceWorkerRegistration.prototype);
       return typeof navigator !== 'undefined'
         && 'serviceWorker' in navigator
-        && typeof Root.PushManager !== 'undefined';
+        && HasPushManager;
     }
 
     UrlBase64ToUint8Array(Base64Url) {
@@ -272,17 +275,32 @@
       }
     }
 
-    async SyncPushSubscription(OnlineGateway) {
-      if (!this.IsDesktopEnabled() || !this.IsPushSupported()) return false;
-      if (!OnlineGateway || OnlineGateway.Mode !== 'socket' || !OnlineGateway.VapidPublicKey) return false;
+    async SyncPushSubscription(OnlineGateway, UserId = null) {
+      if (!this.IsDesktopEnabled() || !this.IsPushSupported()) {
+        this.PushSynced = false;
+        return false;
+      }
+      if (!OnlineGateway || OnlineGateway.Mode !== 'socket') {
+        this.PushSynced = false;
+        return false;
+      }
+
+      const VapidKey = await OnlineGateway.FetchVapidPublicKey();
+      if (!VapidKey) {
+        this.PushSynced = false;
+        return false;
+      }
 
       try {
         const Reg = await navigator.serviceWorker.ready;
-        if (!Reg || !Reg.pushManager) return false;
+        if (!Reg || !Reg.pushManager) {
+          this.PushSynced = false;
+          return false;
+        }
 
         let Sub = await Reg.pushManager.getSubscription();
         if (Sub && Sub.options && Sub.options.applicationServerKey) {
-          if (!this.ApplicationKeysMatch(Sub.options.applicationServerKey, OnlineGateway.VapidPublicKey)) {
+          if (!this.ApplicationKeysMatch(Sub.options.applicationServerKey, VapidKey)) {
             await OnlineGateway.RemovePushSubscription(Sub.endpoint);
             await Sub.unsubscribe().catch(() => {});
             Sub = null;
@@ -292,19 +310,22 @@
         if (!Sub) {
           Sub = await Reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: this.UrlBase64ToUint8Array(OnlineGateway.VapidPublicKey)
+            applicationServerKey: this.UrlBase64ToUint8Array(VapidKey)
           });
         }
 
         if (Sub && typeof Sub.toJSON === 'function') {
-          const Res = await OnlineGateway.SavePushSubscription(Sub.toJSON(), this.I18n.GetLocale());
-          return Boolean(Res && Res.Ok);
+          const Res = await OnlineGateway.SavePushSubscription(Sub.toJSON(), this.I18n.GetLocale(), UserId);
+          this.PushSynced = Boolean(Res && Res.Ok);
+          return this.PushSynced;
         }
       } catch (_) {}
+      this.PushSynced = false;
       return false;
     }
 
     async UnsubscribePush(OnlineGateway) {
+      this.PushSynced = false;
       if (!this.IsPushSupported()) return;
       try {
         const Reg = await navigator.serviceWorker.ready;

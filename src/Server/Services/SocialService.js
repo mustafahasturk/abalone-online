@@ -46,6 +46,10 @@ class SocialService {
     }
 
     const UserId = Payload.UserId.slice(0, 40);
+    if (Socket.data.UserId && Socket.data.UserId !== UserId) {
+      this.Users.RemoveBySocket(Socket.data.UserId, Socket.id);
+      this.Emit.Broadcast('FriendStatusChanged', { UserId: Socket.data.UserId, Status: 'offline' });
+    }
     const ActivelyPlaying = this.IsSocketActivelyPlaying(Socket);
     const Record = this.Users.Register({
       UserId,
@@ -55,7 +59,8 @@ class SocialService {
       Avatar: Sanitizer.SanitizeAvatar(Payload.Avatar),
       Elo: Math.max(100, Math.min(3500, Number(Payload.Elo) || 1000)),
       Status: ActivelyPlaying ? 'in_game' : 'online',
-      RoomCode: ActivelyPlaying ? Socket.data.RoomCode : null
+      RoomCode: ActivelyPlaying ? Socket.data.RoomCode : null,
+      Backgrounded: Boolean(Payload.Backgrounded)
     });
 
     Socket.data.UserId = UserId;
@@ -121,6 +126,12 @@ class SocialService {
     return { Ok: true };
   }
 
+  SetUserBackground(UserId, Backgrounded) {
+    if (!UserId) return;
+    const User = this.Users.FindById(UserId);
+    if (User) User.Backgrounded = Boolean(Backgrounded);
+  }
+
   HandleDisconnect(Socket) {
     const UserId = Socket.data.UserId;
     const Removed = this.Users.RemoveBySocket(UserId, Socket.id);
@@ -168,6 +179,9 @@ class SocialService {
     const Target = this.Users.FindById(ToUserId);
     if (Target) {
       this.Emit.ToSocket(Target.SocketId, 'FriendRequestReceived', { FromUser: RequestInfo });
+      if (Target.Backgrounded && this.Push) {
+        this.Push.NotifyFriendRequest(ToUserId, RequestInfo);
+      }
       return { Ok: true, Queued: false };
     }
 
@@ -198,6 +212,9 @@ class SocialService {
     const Target = this.Users.FindById(ToUserId);
     if (Target) {
       this.Emit.ToSocket(Target.SocketId, 'FriendRequestAccepted', { User: UserInfo });
+      if (Target.Backgrounded && this.Push) {
+        this.Push.NotifyFriendAccepted(ToUserId, UserInfo);
+      }
       return { Ok: true, TargetStatus: Target.Status };
     }
 
@@ -254,6 +271,9 @@ class SocialService {
     const Target = this.Users.FindById(ToUserId);
     if (Target) {
       this.Emit.ToSocket(Target.SocketId, 'DirectMessageReceived', MessagePayload);
+      if (Target.Backgrounded && this.Push) {
+        this.Push.NotifyDirectMessage(ToUserId, MessagePayload);
+      }
       return { Ok: true, Queued: false, Message: MessagePayload };
     }
 
@@ -517,6 +537,9 @@ class SocialService {
       const Target = this.Users.FindById(Member.UserId);
       if (Target) {
         this.Emit.ToSocket(Target.SocketId, 'GroupMessageReceived', FullPayload);
+        if (Target.Backgrounded && this.Push) {
+          this.Push.NotifyGroupMessage(Member.UserId, Group.Name, MessagePayload);
+        }
       } else {
         this.Groups.EnqueueGroupMessage(Member.UserId, FullPayload);
         if (this.Push) this.Push.NotifyGroupMessage(Member.UserId, Group.Name, MessagePayload);

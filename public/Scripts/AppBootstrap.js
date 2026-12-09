@@ -28,7 +28,7 @@
           if (this.Store.Friends.length > 0 || this.Store.Groups.length > 0) {
             this.SocialView.RefreshFriendsStatuses();
           }
-          this.Notify.SyncPushSubscription(this.Online);
+          this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
         },
         OnConnectionStatus: (Connected, PingMs, ServerOffset) => this.OnConnectionStatus(Connected, PingMs, ServerOffset),
         OnServerStats: (Stats) => this.OnServerStats(Stats),
@@ -831,8 +831,12 @@
       this.UpdateAllNotifyPrompts();
 
       if (Res.Status === 'granted') {
-        this.Notify.SyncPushSubscription(this.Online);
-        this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
+        const Synced = await this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
+        if (this.Online.Mode === 'socket' && !Synced) {
+          this.ShowToast(this.I18n.Translate('ToastPushSyncRetry'));
+        } else {
+          this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
+        }
       } else if (Res.Status === 'off') {
         this.Notify.UnsubscribePush(this.Online);
       } else if (Res.Status === 'denied') {
@@ -1235,14 +1239,14 @@
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
           this.UpdateAllNotifyPrompts();
-          this.Notify.SyncPushSubscription(this.Online);
+          this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
         }
       });
 
       this.El('LanguageSelect').value = this.I18n.GetLocale();
       this.El('LanguageSelect').addEventListener('change', (Ev) => {
         this.I18n.SetLocale(Ev.target.value);
-        this.Notify.SyncPushSubscription(this.Online);
+        this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
         this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
         this.UpdateAllNotifyPrompts();
         this.SocialView.UpdateProfileUi();
@@ -1358,7 +1362,7 @@
           this.SocialView.RenderDmThreads();
           this.Online.RegisterUser(this.Store.GetUserPayload(), () => {
             this.SocialView.RefreshFriendsStatuses();
-            this.Notify.SyncPushSubscription(this.Online);
+            this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
           });
           this.El('TransferModal').classList.add('hidden');
           this.ShowToast(this.I18n.Translate('ToastTransferComplete'));

@@ -1844,7 +1844,9 @@
         }
         this.Store.SaveProfile(Clean, this.TempAvatar);
         this.UpdateProfileUi();
-        this.Online.RegisterUser(this.Store.GetUserPayload());
+        this.Online.RegisterUser(this.Store.GetUserPayload(), () => {
+          if (this.Notify) this.Notify.SyncPushSubscription(this.Online, this.Store.UserId);
+        });
         this.El('ProfileModal').classList.add('hidden');
         this.ShowToast(this.I18n.Translate('ToastProfileSaved'));
         if (this.PendingProfileAction) {

@@ -44,7 +44,7 @@ class PushService {
   InitVapid(Options) {
     const EnvPublic = (Options.PublicKey || process.env.VAPID_PUBLIC_KEY || '').trim();
     const EnvPrivate = (Options.PrivateKey || process.env.VAPID_PRIVATE_KEY || '').trim();
-    const Subject = (Options.Subject || process.env.VAPID_SUBJECT || 'mailto:noreply@abalone.local').trim();
+    const Subject = (Options.Subject || process.env.VAPID_SUBJECT || 'https://github.com/mustafahasturk/abalone-online').trim();
 
     let PublicKey = EnvPublic;
     let PrivateKey = EnvPrivate;
@@ -100,6 +100,8 @@ class PushService {
         const Code = Err && Err.statusCode;
         if (Code === 404 || Code === 410) {
           this.Repo.RemoveEndpoint(Entry.Subscription.endpoint);
+        } else {
+          console.warn('[PUSH] Delivery failed:', Code || 'unknown', Err && (Err.body || Err.message));
         }
       }
     }));
