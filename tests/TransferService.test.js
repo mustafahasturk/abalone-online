@@ -36,3 +36,23 @@ Test('TransferService expires codes after TTL and rejects invalid bundles', () =
   Assert.equal(Expired.Ok, false);
   Assert.equal(Expired.ErrorCode, 'TransferNotFound');
 });
+
+Test('TransferService tracks claiming device and flags old source device as moved', () => {
+  const Svc = new TransferService();
+  const Now = 300000;
+
+  const Created = Svc.CreateTransfer(
+    { UserId: 'u_move', Username: 'Mustafa' },
+    Now,
+    { SocketId: 'sock_safari', DeviceId: 'dev_safari' }
+  );
+  Assert.equal(Created.Ok, true);
+
+  const Claimed = Svc.ClaimTransfer(Created.Code, Now + 1000, 'dev_pwa');
+  Assert.equal(Claimed.Ok, true);
+  Assert.equal(Claimed.SourceSocketId, 'sock_safari');
+  Assert.equal(Claimed.SourceDeviceId, 'dev_safari');
+
+  Assert.equal(Svc.IsAccountMovedForDevice('u_move', 'dev_pwa'), false);
+  Assert.equal(Svc.IsAccountMovedForDevice('u_move', 'dev_safari'), true);
+});

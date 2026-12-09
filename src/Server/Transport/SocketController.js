@@ -75,6 +75,10 @@ class SocketController {
       });
 
       Socket.on('RegisterUser', (Payload, Callback) => {
+        if (this.Transfer && Payload && Payload.UserId && this.Transfer.IsAccountMovedForDevice(Payload.UserId, Payload.DeviceId)) {
+          if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'AccountMoved' });
+          return;
+        }
         const Result = this.Social.RegisterUser(Socket, Payload);
         if (Result && Result.Ok && Socket.data.UserId) {
           this.Rooms.SyncPlayerProfile(Socket.data.UserId);
@@ -125,7 +129,10 @@ class SocketController {
           if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'TransferFailed' });
           return;
         }
-        const Result = this.Transfer.CreateTransfer(Payload ? Payload.Bundle : null);
+        const Result = this.Transfer.CreateTransfer(Payload ? Payload.Bundle : null, Date.now(), {
+          SocketId: Socket.id,
+          DeviceId: Payload && Payload.DeviceId
+        });
         if (typeof Callback === 'function') Callback(Result);
       });
 
@@ -136,7 +143,27 @@ class SocketController {
           return;
         }
         const Code = Payload ? Payload.Code : '';
-        const Result = this.Transfer.ClaimTransfer(Code);
+        const ClaimerDeviceId = Payload && typeof Payload.DeviceId === 'string' ? Payload.DeviceId : null;
+        const Result = this.Transfer.ClaimTransfer(Code, Date.now(), ClaimerDeviceId);
+        if (Result && Result.Ok && Result.Bundle) {
+          const TransferredUserId = Result.Bundle.UserId;
+          const SignOutSocket = (TargetSock) => {
+            if (!TargetSock || TargetSock.id === Socket.id) return;
+            this.Social.HandleDisconnect(TargetSock);
+            TargetSock.data.UserId = null;
+            TargetSock.emit('AccountTransferredOut', { UserId: TransferredUserId });
+          };
+
+          if (Result.SourceSocketId) {
+            SignOutSocket(this.Io.sockets.sockets.get(Result.SourceSocketId));
+          }
+          const ExistingOnline = this.UserRepo ? this.UserRepo.FindById(TransferredUserId) : null;
+          if (ExistingOnline && (!ClaimerDeviceId || ExistingOnline.DeviceId !== ClaimerDeviceId)) {
+            SignOutSocket(this.Io.sockets.sockets.get(ExistingOnline.SocketId));
+          }
+          if (typeof Callback === 'function') Callback({ Ok: true, Bundle: Result.Bundle });
+          return;
+        }
         if (typeof Callback === 'function') Callback(Result);
       });
 

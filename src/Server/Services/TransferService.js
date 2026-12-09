@@ -11,7 +11,9 @@ class TransferService {
   constructor(Options = {}) {
     this.TtlMs = Options.TtlMs || TransferTtlMs;
     this.MaxEntries = Options.MaxEntries || MaxActiveTransfers;
+    this.MaxMovedAccounts = Options.MaxMovedAccounts || 2000;
     this.Transfers = new Map();
+    this.MovedAccounts = new Map();
   }
 
   GenerateCode() {
@@ -48,7 +50,7 @@ class TransferService {
     return JSON.parse(Serialized);
   }
 
-  CreateTransfer(Bundle, Now = Date.now()) {
+  CreateTransfer(Bundle, Now = Date.now(), SourceMeta = {}) {
     this.PruneExpired(Now);
     const CleanBundle = this.ValidateBundle(Bundle);
     if (!CleanBundle) return { Ok: false, ErrorCode: 'TransferInvalidData' };
@@ -62,11 +64,13 @@ class TransferService {
     if (!Code) return { Ok: false, ErrorCode: 'TransferFailed' };
 
     const ExpiresAt = Now + this.TtlMs;
-    this.Transfers.set(Code, { Bundle: CleanBundle, ExpiresAt });
+    const SourceSocketId = typeof SourceMeta.SocketId === 'string' ? SourceMeta.SocketId : null;
+    const SourceDeviceId = typeof SourceMeta.DeviceId === 'string' ? SourceMeta.DeviceId.slice(0, 64) : null;
+    this.Transfers.set(Code, { Bundle: CleanBundle, ExpiresAt, SourceSocketId, SourceDeviceId });
     return { Ok: true, Code, ExpiresAt };
   }
 
-  ClaimTransfer(RawCode, Now = Date.now()) {
+  ClaimTransfer(RawCode, Now = Date.now(), ClaimerDeviceId = null) {
     this.PruneExpired(Now);
     const Code = this.NormalizeCode(RawCode);
     if (Code.length !== 6) return { Ok: false, ErrorCode: 'TransferNotFound' };
@@ -76,7 +80,30 @@ class TransferService {
 
     this.Transfers.delete(Code);
     if (Entry.ExpiresAt <= Now) return { Ok: false, ErrorCode: 'TransferExpired' };
-    return { Ok: true, Bundle: Entry.Bundle };
+
+    const CleanClaimerId = typeof ClaimerDeviceId === 'string' ? ClaimerDeviceId.trim().slice(0, 64) : '';
+    if (CleanClaimerId) {
+      if (!this.MovedAccounts.has(Entry.Bundle.UserId) && this.MovedAccounts.size >= this.MaxMovedAccounts) {
+        const OldestUserId = this.MovedAccounts.keys().next().value;
+        if (OldestUserId !== undefined) this.MovedAccounts.delete(OldestUserId);
+      }
+      this.MovedAccounts.delete(Entry.Bundle.UserId);
+      this.MovedAccounts.set(Entry.Bundle.UserId, CleanClaimerId);
+    }
+
+    return {
+      Ok: true,
+      Bundle: Entry.Bundle,
+      SourceSocketId: Entry.SourceSocketId,
+      SourceDeviceId: Entry.SourceDeviceId
+    };
+  }
+
+  IsAccountMovedForDevice(UserId, DeviceId) {
+    if (!UserId || !DeviceId) return false;
+    const OwnerDeviceId = this.MovedAccounts.get(UserId);
+    if (!OwnerDeviceId) return false;
+    return OwnerDeviceId !== String(DeviceId).trim().slice(0, 64);
   }
 
   PruneExpired(Now = Date.now()) {

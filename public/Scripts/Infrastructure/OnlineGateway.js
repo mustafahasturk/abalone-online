@@ -184,6 +184,7 @@
       this.Socket.on('GroupMessageReceived', (Data) => this.EmitCallback('OnGroupMessage', Data));
       this.Socket.on('ChallengeReceived', (Data) => this.EmitCallback('OnChallengeIncoming', Data));
       this.Socket.on('ChallengeDeclined', (Data) => this.EmitCallback('OnChallengeDeclined', Data));
+      this.Socket.on('AccountTransferredOut', (Data) => this.EmitCallback('OnAccountTransferredOut', Data));
     }
 
     MeasurePing() {
@@ -272,6 +273,8 @@
         this.Socket.emit('RegisterUser', Payload, (Res) => {
           if (Res && Res.Ok && Res.VapidPublicKey) {
             this.VapidPublicKey = Res.VapidPublicKey;
+          } else if (Res && !Res.Ok && Res.ErrorCode === 'AccountMoved') {
+            this.EmitCallback('OnAccountTransferredOut', { UserId: Profile.UserId });
           }
           if (typeof OnAck === 'function') OnAck(Res);
         });
@@ -297,12 +300,12 @@
       return this.EmitWithAck('RemovePushSubscription', { Endpoint });
     }
 
-    CreateTransferCode(Bundle) {
-      return this.EmitWithAck('CreateTransferCode', { Bundle }, 10000);
+    CreateTransferCode(Bundle, DeviceId = null) {
+      return this.EmitWithAck('CreateTransferCode', { Bundle, DeviceId }, 10000);
     }
 
-    ClaimTransferCode(Code) {
-      return this.EmitWithAck('ClaimTransferCode', { Code }, 10000);
+    ClaimTransferCode(Code, DeviceId = null) {
+      return this.EmitWithAck('ClaimTransferCode', { Code, DeviceId }, 10000);
     }
 
     GetActiveUsers() {

@@ -416,7 +416,8 @@
       ErrTransferExpired: 'Transfer code has expired.',
       ErrTransferInvalidData: 'Could not package account data.',
       ErrTransferFailed: 'Could not generate transfer code.',
-      ToastPushSyncRetry: 'Permission granted, waiting for server sync.'
+      ToastPushSyncRetry: 'Permission granted, waiting for server sync.',
+      ToastAccountMovedOut: 'Your account was moved to the Home Screen app or another device. This browser session was signed out so messages do not split.'
     },
     tr: {
       NavPlay: 'Oyna',
@@ -832,7 +833,8 @@
       ErrTransferExpired: 'Aktarım kodunun süresi doldu.',
       ErrTransferInvalidData: 'Hesap verisi paketlenemedi.',
       ErrTransferFailed: 'Aktarım kodu oluşturulamadı.',
-      ToastPushSyncRetry: 'İzin verildi, sunucu bağlantısı bekleniyor.'
+      ToastPushSyncRetry: 'İzin verildi, sunucu bağlantısı bekleniyor.',
+      ToastAccountMovedOut: 'Hesabın Ana Ekran uygulamasına veya başka bir cihaza taşındı. Mesajların bölünmemesi için bu tarayıcıdaki oturum kapatıldı.'
     }
   };
 

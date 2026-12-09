@@ -113,6 +113,7 @@
       this.Storage = Storage;
       this.Media = Media;
       this.UserId = this.ResolveUserId();
+      this.DeviceId = this.ResolveDeviceId();
       this.Tag = ComputeUserTag(this.UserId);
       this.DirectMessages = {};
       this.GroupMessages = {};
@@ -299,6 +300,49 @@
       return Id;
     }
 
+    ResolveDeviceId() {
+      let Id = this.Storage.Get('AbaloneDeviceId');
+      if (!Id) {
+        Id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        this.Storage.Set('AbaloneDeviceId', Id);
+      }
+      return Id;
+    }
+
+    async ResetAccountAfterTransfer() {
+      const OldDms = Object.keys(this.DirectMessages || {});
+      const OldGroups = Object.keys(this.GroupMessages || {});
+      const NextUserId = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+      this.UserId = NextUserId;
+      this.Tag = ComputeUserTag(NextUserId);
+      this.Storage.Set('AbaloneUserId', NextUserId);
+      this.Storage.Remove('AbaloneUsername');
+      this.Storage.Remove('AbaloneAvatar');
+      this.Storage.Remove('AbaloneElo');
+      this.Storage.Remove('AbaloneStats');
+      this.Storage.Remove('AbaloneFriends');
+      this.Storage.Remove('AbaloneFriendReqs');
+      this.Storage.Remove('AbaloneGroups');
+      this.Storage.Remove('AbaloneDms');
+      this.Storage.Remove('AbaloneGroupMsgs');
+      this.Storage.Remove('AbaloneUnreadDms');
+      this.Storage.Remove('AbaloneUnreadGroupMsgs');
+      this.Storage.Remove('AbaloneHistory');
+
+      this.DirectMessages = {};
+      this.GroupMessages = {};
+      if (this.Media && typeof this.Media.SaveChatThread === 'function') {
+        for (const PeerId of OldDms) {
+          await this.Media.SaveChatThread(`dm:${PeerId}`, []);
+        }
+        for (const GroupId of OldGroups) {
+          await this.Media.SaveChatThread(`group:${GroupId}`, []);
+        }
+      }
+      this.ReloadFromStorage();
+    }
+
     SaveProfile(Username, Avatar) {
       if (Username !== undefined) {
         this.Username = Username;
@@ -313,6 +357,7 @@
     GetUserPayload() {
       return {
         UserId: this.UserId,
+        DeviceId: this.DeviceId,
         Tag: this.Tag,
         Username: this.Username,
         Avatar: this.Avatar,

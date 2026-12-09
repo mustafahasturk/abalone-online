@@ -75,7 +75,8 @@
         OnGroupDeleted: ({ GroupId }) => this.OnGroupDeleted(GroupId),
         OnGroupMessage: (Payload) => this.OnGroupMessage(Payload),
         OnChallengeIncoming: (Data) => this.OnChallengeIncoming(Data),
-        OnChallengeDeclined: ({ Username }) => this.ShowToast(this.I18n.Translate('ToastChallengeDeclined', { Name: Username || '' }))
+        OnChallengeDeclined: ({ Username }) => this.ShowToast(this.I18n.Translate('ToastChallengeDeclined', { Name: Username || '' })),
+        OnAccountTransferredOut: () => this.HandleAccountTransferredOut()
       });
 
       this.Online.SetUserProvider(() => this.Store.GetUserPayload());
@@ -1307,7 +1308,7 @@
         this.El('BtnGenerateTransferCode').addEventListener('click', () => {
           this.RequireProfile(async () => {
             const Bundle = this.Store.ExportTransferBundle();
-            const Res = await this.Online.CreateTransferCode(Bundle);
+            const Res = await this.Online.CreateTransferCode(Bundle, this.Store.DeviceId);
             if (Res && Res.Ok && Res.Code) {
               this.El('TransferGeneratedCode').textContent = Res.Code;
               this.El('TransferCodeBox').classList.remove('hidden');
@@ -1337,7 +1338,7 @@
             this.ShowToast(this.I18n.Translate('ToastEnterTransferCode'));
             return;
           }
-          const Res = await this.Online.ClaimTransferCode(Code);
+          const Res = await this.Online.ClaimTransferCode(Code, this.Store.DeviceId);
           if (!Res || !Res.Ok || !Res.Bundle) {
             this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'TransferNotFound'));
             return;
@@ -1404,6 +1405,20 @@
           CloseLightbox();
         }
       });
+    }
+
+    async HandleAccountTransferredOut() {
+      await this.Notify.UnsubscribePush(this.Online);
+      await this.Store.ResetAccountAfterTransfer();
+      this.El('TransferModal').classList.add('hidden');
+      this.SocialView.ResetDmPane();
+      this.SocialView.UpdateProfileUi();
+      this.SocialView.UpdateBadges();
+      this.SocialView.RenderHomeDashboard();
+      this.SocialView.RenderFriendsView();
+      this.SocialView.RenderHistoryView();
+      this.SocialView.RenderDmThreads();
+      this.ShowToast(this.I18n.Translate('ToastAccountMovedOut'));
     }
 
     async HandleFriendInviteParam(InviteId, FallbackName, FallbackTag) {

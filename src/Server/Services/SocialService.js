@@ -60,7 +60,8 @@ class SocialService {
       Elo: Math.max(100, Math.min(3500, Number(Payload.Elo) || 1000)),
       Status: ActivelyPlaying ? 'in_game' : 'online',
       RoomCode: ActivelyPlaying ? Socket.data.RoomCode : null,
-      Backgrounded: Boolean(Payload.Backgrounded)
+      Backgrounded: Boolean(Payload.Backgrounded),
+      DeviceId: typeof Payload.DeviceId === 'string' ? Payload.DeviceId.slice(0, 64) : null
     });
 
     Socket.data.UserId = UserId;
