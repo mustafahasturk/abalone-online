@@ -133,6 +133,14 @@
             </div>
           </div>
 
+          <div class="dm-notify-prompt home-notify-banner hidden" id="HomeNotifyPrompt">
+            <span id="HomeNotifyPromptText"></span>
+            <div class="dm-notify-actions">
+              <button type="button" class="btn-solid sm" id="BtnEnableHomeNotify" data-i18n="EnableBtn">Enable</button>
+              <button type="button" class="btn-secondary sm" id="BtnDismissHomeNotify" data-i18n="LaterBtn">Later</button>
+            </div>
+          </div>
+
           <div class="active-game-card hidden" id="HomeActiveGameCard" role="button" tabindex="0">
             <div class="agc-board-thumb">
               <svg id="HomeMiniBoard" viewBox="-242 -214 484 428" aria-hidden="true"></svg>
@@ -467,7 +475,7 @@
               <button class="btn-secondary sm hidden" id="BtnEditActiveGroup" data-i18n="EditGroupBtn">Edit Group</button>
             </div>
             <div class="dm-notify-prompt hidden" id="DmNotifyPrompt">
-              <span data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
+              <span id="DmNotifyPromptText" data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
               <div class="dm-notify-actions">
                 <button type="button" class="btn-solid sm" id="BtnEnableChatNotify" data-i18n="EnableBtn">Enable</button>
                 <button type="button" class="btn-secondary sm" id="BtnDismissChatNotify" data-i18n="LaterBtn">Later</button>
@@ -581,6 +589,7 @@
               <div>
                 <strong data-i18n="NotificationsSetting">Notifications</strong>
                 <span data-i18n="NotificationsDesc">In-app &amp; desktop alerts for messages and invites</span>
+                <span class="setting-inline-hint hidden" id="SettingsNotifyHint"></span>
               </div>
               <button class="btn-secondary" id="BtnToggleNotifications">Off</button>
             </div>
@@ -735,7 +744,7 @@
 
             <div class="side-body" id="SideChatBody">
               <div class="dm-notify-prompt hidden" id="RoomNotifyPrompt">
-                <span data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
+                <span id="RoomNotifyPromptText" data-i18n="ChatNotifyPromptText">Get notified when new chat messages arrive.</span>
                 <div class="dm-notify-actions">
                   <button type="button" class="btn-solid sm" id="BtnEnableRoomNotify" data-i18n="EnableBtn">Enable</button>
                   <button type="button" class="btn-secondary sm" id="BtnDismissRoomNotify" data-i18n="LaterBtn">Later</button>

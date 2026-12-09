@@ -387,7 +387,15 @@
       ToastCopyFailed: 'Could not copy message.',
       ScrollToBottom: 'Scroll to bottom',
       GroupActiveMembers: 'Active: {Names}',
-      GroupNoOneActive: 'No one active'
+      GroupNoOneActive: 'No one active',
+      NotifyPromptDefault: 'Turn on notifications to receive messages and invites even when the app is closed.',
+      NotifyPromptAppOff: 'Notifications are turned off in app settings.',
+      NotifyPromptDenied: 'Notifications are blocked in your browser. Enable them from site settings in the address bar.',
+      NotifyPromptIosBrowser: 'On iPhone/iPad, tap Share → Add to Home Screen to get notifications while closed. Note: the Home Screen app uses separate storage; you can transfer your data in Settings.',
+      CheckAgainBtn: 'Check Again',
+      GotItBtn: 'Got it',
+      SettingsNotifyIosHint: 'On iOS, open from Home Screen (Add to Home Screen) to enable closed-app notifications.',
+      SettingsNotifyDeniedHint: 'Blocked in browser settings. Allow notifications from site permissions to re-enable.'
     },
     tr: {
       NavPlay: 'Oyna',
@@ -774,7 +782,15 @@
       ToastCopyFailed: 'Mesaj kopyalanamadı.',
       ScrollToBottom: 'En alta git',
       GroupActiveMembers: 'Aktif: {Names}',
-      GroupNoOneActive: 'Kimse aktif değil'
+      GroupNoOneActive: 'Kimse aktif değil',
+      NotifyPromptDefault: 'Uygulama kapalıyken de mesaj ve davet alabilmek için bildirimleri aç.',
+      NotifyPromptAppOff: 'Bildirimler şu an uygulama ayarlarından kapalı.',
+      NotifyPromptDenied: 'Bildirim izni tarayıcıda engelli. Adres çubuğundaki site ayarlarından izin verebilirsin.',
+      NotifyPromptIosBrowser: 'iPhone/iPad’de site kapalıyken bildirim almak için Safari’den Paylaş → Ana Ekrana Ekle ile uygulamayı kur. (Not: Ana Ekran uygulaması kendi verisini saklar; verilerini Ayarlar’dan aktarabilirsin.)',
+      CheckAgainBtn: 'Tekrar Kontrol Et',
+      GotItBtn: 'Anladım',
+      SettingsNotifyIosHint: 'iOS’ta kapalıyken bildirim almak için uygulamayı Ana Ekrana Ekle ile kurup oradan açmalısın.',
+      SettingsNotifyDeniedHint: 'Tarayıcıda engelli. Açmak için adres çubuğundaki site izinlerinden bildirimlere izin ver.'
     }
   };
 

@@ -556,9 +556,18 @@
     }
 
     UpdateChatNotifyPrompt() {
+      if (this.Actions && typeof this.Actions.UpdateNotifyPrompts === 'function') {
+        this.Actions.UpdateNotifyPrompts();
+        return;
+      }
       const PromptBar = this.El('DmNotifyPrompt');
       if (!PromptBar || !this.Notify) return;
-      PromptBar.classList.toggle('hidden', !this.Notify.ShouldShowChatPrompt());
+      this.Notify.UpdatePromptBanner({
+        BannerEl: PromptBar,
+        TextEl: this.El('DmNotifyPromptText'),
+        ActionBtn: this.El('BtnEnableChatNotify'),
+        DismissBtn: this.El('BtnDismissChatNotify')
+      });
     }
 
     ResetDmPane() {
@@ -1657,28 +1666,6 @@
               CopyToastKey: 'ToastFriendLinkCopied'
             });
           });
-        });
-      }
-
-      if (this.El('BtnEnableChatNotify')) {
-        this.El('BtnEnableChatNotify').addEventListener('click', async () => {
-          const Res = await this.Notify.ToggleDesktopNotifications();
-          this.UpdateChatNotifyPrompt();
-          if (this.El('BtnToggleNotifications')) {
-            this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
-          }
-          if (Res.Status === 'granted') {
-            this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
-          } else if (Res.Status === 'denied') {
-            this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
-          }
-        });
-      }
-
-      if (this.El('BtnDismissChatNotify')) {
-        this.El('BtnDismissChatNotify').addEventListener('click', () => {
-          this.Notify.DismissChatPrompt();
-          this.UpdateChatNotifyPrompt();
         });
       }
 

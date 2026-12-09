@@ -114,7 +114,8 @@
           OpenConfirmAction: (Config) => this.OpenConfirmAction(Config),
           ShareOrCopy: (Config) => this.ShareOrCopy(Config),
           ReturnToActiveGame: () => this.ShowGameScreen(true),
-          SpectateMatch: (Code, TargetUserId) => this.SpectateMatch(Code, TargetUserId)
+          SpectateMatch: (Code, TargetUserId) => this.SpectateMatch(Code, TargetUserId),
+          UpdateNotifyPrompts: () => this.UpdateAllNotifyPrompts()
         }
       );
 
@@ -773,8 +774,72 @@
     UpdateRoomNotifyPrompt() {
       const PromptBar = this.El('RoomNotifyPrompt');
       if (!PromptBar) return;
-      const ShowPrompt = this.Game.Mode === 'online' && this.Notify.ShouldShowChatPrompt();
-      PromptBar.classList.toggle('hidden', !ShowPrompt);
+      if (this.Game.Mode !== 'online') {
+        PromptBar.classList.add('hidden');
+        return;
+      }
+      this.Notify.UpdatePromptBanner({
+        BannerEl: PromptBar,
+        TextEl: this.El('RoomNotifyPromptText'),
+        ActionBtn: this.El('BtnEnableRoomNotify'),
+        DismissBtn: this.El('BtnDismissRoomNotify')
+      });
+    }
+
+    UpdateSettingsNotifyUi() {
+      if (this.El('BtnToggleNotifications')) {
+        this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
+      }
+      const HintEl = this.El('SettingsNotifyHint');
+      if (!HintEl) return;
+      const RawMode = this.Notify.GetRawPromptMode();
+      if (RawMode === 'ios-browser') {
+        HintEl.textContent = this.I18n.Translate('SettingsNotifyIosHint');
+        HintEl.classList.remove('hidden');
+      } else if (RawMode === 'denied') {
+        HintEl.textContent = this.I18n.Translate('SettingsNotifyDeniedHint');
+        HintEl.classList.remove('hidden');
+      } else {
+        HintEl.textContent = '';
+        HintEl.classList.add('hidden');
+      }
+    }
+
+    UpdateAllNotifyPrompts() {
+      this.Notify.UpdatePromptBanner({
+        BannerEl: this.El('HomeNotifyPrompt'),
+        TextEl: this.El('HomeNotifyPromptText'),
+        ActionBtn: this.El('BtnEnableHomeNotify'),
+        DismissBtn: this.El('BtnDismissHomeNotify')
+      });
+      this.Notify.UpdatePromptBanner({
+        BannerEl: this.El('DmNotifyPrompt'),
+        TextEl: this.El('DmNotifyPromptText'),
+        ActionBtn: this.El('BtnEnableChatNotify'),
+        DismissBtn: this.El('BtnDismissChatNotify')
+      });
+      this.UpdateRoomNotifyPrompt();
+      this.UpdateSettingsNotifyUi();
+    }
+
+    async HandleToggleNotifications(AllowDisable = false) {
+      if (!AllowDisable && this.Notify.IsDesktopEnabled()) {
+        this.UpdateAllNotifyPrompts();
+        return;
+      }
+      const Res = await this.Notify.ToggleDesktopNotifications();
+      this.UpdateAllNotifyPrompts();
+
+      if (Res.Status === 'granted') {
+        this.Notify.SyncPushSubscription(this.Online);
+        this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
+      } else if (Res.Status === 'off') {
+        this.Notify.UnsubscribePush(this.Online);
+      } else if (Res.Status === 'denied') {
+        this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
+      } else if (Res.Status === 'ios-browser' || Res.Status === 'unsupported') {
+        this.ShowToast(this.I18n.Translate('ToastNotifyUnsupported'));
+      }
     }
 
     SpectateMatch(Code, TargetUserId) {
@@ -1152,41 +1217,25 @@
         this.El('BtnToggleSound').textContent = this.I18n.Translate(Enabled ? 'SoundOn' : 'SoundOff');
       });
 
-      if (this.El('BtnEnableRoomNotify')) {
-        this.El('BtnEnableRoomNotify').addEventListener('click', async () => {
-          const Res = await this.Notify.ToggleDesktopNotifications();
-          this.UpdateRoomNotifyPrompt();
-          this.SocialView.UpdateChatNotifyPrompt();
-          this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
-          if (Res.Status === 'granted') {
-            this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
-          } else if (Res.Status === 'denied') {
-            this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
-          }
+      [
+        { BannerEl: this.El('HomeNotifyPrompt'), TextEl: this.El('HomeNotifyPromptText'), ActionBtn: this.El('BtnEnableHomeNotify'), DismissBtn: this.El('BtnDismissHomeNotify') },
+        { BannerEl: this.El('DmNotifyPrompt'), TextEl: this.El('DmNotifyPromptText'), ActionBtn: this.El('BtnEnableChatNotify'), DismissBtn: this.El('BtnDismissChatNotify') },
+        { BannerEl: this.El('RoomNotifyPrompt'), TextEl: this.El('RoomNotifyPromptText'), ActionBtn: this.El('BtnEnableRoomNotify'), DismissBtn: this.El('BtnDismissRoomNotify') }
+      ].forEach((Elements) => {
+        this.Notify.BindPromptBanner(Elements, {
+          OnAction: () => this.HandleToggleNotifications(false),
+          OnDismiss: () => this.UpdateAllNotifyPrompts()
         });
-      }
-      if (this.El('BtnDismissRoomNotify')) {
-        this.El('BtnDismissRoomNotify').addEventListener('click', () => {
-          this.Notify.DismissChatPrompt();
-          this.UpdateRoomNotifyPrompt();
-          this.SocialView.UpdateChatNotifyPrompt();
-        });
-      }
+      });
 
-      this.El('BtnToggleNotifications').addEventListener('click', async () => {
-        const Res = await this.Notify.ToggleDesktopNotifications();
-        this.UpdateRoomNotifyPrompt();
-        this.SocialView.UpdateChatNotifyPrompt();
-        this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
-        if (Res.Status === 'granted') {
+      this.El('BtnToggleNotifications').addEventListener('click', () => {
+        this.HandleToggleNotifications(true);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          this.UpdateAllNotifyPrompts();
           this.Notify.SyncPushSubscription(this.Online);
-          this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
-        } else if (Res.Status === 'off') {
-          this.Notify.UnsubscribePush(this.Online);
-        } else if (Res.Status === 'denied') {
-          this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
-        } else if (Res.Status === 'unsupported') {
-          this.ShowToast(this.I18n.Translate('ToastNotifyUnsupported'));
         }
       });
 
@@ -1195,7 +1244,7 @@
         this.I18n.SetLocale(Ev.target.value);
         this.Notify.SyncPushSubscription(this.Online);
         this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
-        this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
+        this.UpdateAllNotifyPrompts();
         this.SocialView.UpdateProfileUi();
         this.SocialView.RenderHomeDashboard();
         this.SocialView.RenderFriendsView();
@@ -1310,7 +1359,7 @@
 
       this.I18n.ApplyToDom();
       this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
-      this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
+      this.UpdateAllNotifyPrompts();
 
       await this.Store.HydrateFromIndexedDb();
 
