@@ -3,7 +3,7 @@
 const Constants = require('../Domain/Constants');
 
 class SocketController {
-  constructor(Io, RoomSvc, SocialSvc, MatchmakingSvc, RoomRepo, UserRepo, Limiter, GroupRepo = null, PushSvc = null) {
+  constructor(Io, RoomSvc, SocialSvc, MatchmakingSvc, RoomRepo, UserRepo, Limiter, GroupRepo = null, PushSvc = null, TransferSvc = null) {
     this.Io = Io;
     this.Rooms = RoomSvc;
     this.Social = SocialSvc;
@@ -13,6 +13,7 @@ class SocketController {
     this.Limiter = Limiter;
     this.GroupRepo = GroupRepo;
     this.Push = PushSvc;
+    this.Transfer = TransferSvc;
   }
 
   BroadcastStats() {
@@ -104,6 +105,27 @@ class SocketController {
           this.Push.Repo.RemoveSubscription(UserId, Endpoint);
         }
         if (typeof Callback === 'function') Callback({ Ok: true });
+      });
+
+      Socket.on('CreateTransferCode', (Payload, Callback) => {
+        if (!this.CheckRate(Socket, 'transfer', 6, 60000, Callback)) return;
+        if (!this.Transfer) {
+          if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'TransferFailed' });
+          return;
+        }
+        const Result = this.Transfer.CreateTransfer(Payload ? Payload.Bundle : null);
+        if (typeof Callback === 'function') Callback(Result);
+      });
+
+      Socket.on('ClaimTransferCode', (Payload, Callback) => {
+        if (!this.CheckRate(Socket, 'transferClaim', 8, 60000, Callback)) return;
+        if (!this.Transfer) {
+          if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'TransferNotFound' });
+          return;
+        }
+        const Code = Payload ? Payload.Code : '';
+        const Result = this.Transfer.ClaimTransfer(Code);
+        if (typeof Callback === 'function') Callback(Result);
       });
 
       Socket.on('GetActiveUsers', (Payload, Callback) => {
@@ -496,6 +518,7 @@ class SocketController {
       this.RoomRepo.PruneExpired(Now);
       if (this.UserRepo) this.UserRepo.PruneOfflineQueues(Now);
       if (this.GroupRepo) this.GroupRepo.PruneExpired(Now);
+      if (this.Transfer) this.Transfer.PruneExpired(Now);
     }, Constants.RoomPruneIntervalMs);
   }
 }

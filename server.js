@@ -13,6 +13,7 @@ const GroupRepository = require('./src/Server/Repositories/GroupRepository');
 const PushRepository = require('./src/Server/Repositories/PushRepository');
 const MatchmakingService = require('./src/Server/Services/MatchmakingService');
 const PushService = require('./src/Server/Services/PushService');
+const TransferService = require('./src/Server/Services/TransferService');
 const SocialService = require('./src/Server/Services/SocialService');
 const RoomService = require('./src/Server/Services/RoomService');
 const { CreateHttpApp } = require('./src/Server/Transport/HttpApp');
@@ -55,9 +56,10 @@ const Emitter = {
 
 const Limiter = new RateLimiter();
 const PushSvc = new PushService(PushRepo);
+const TransferSvc = new TransferService();
 const SocialSvc = new SocialService(UserRepo, Emitter, GroupRepo, RoomRepo, PushSvc);
 const RoomSvc = new RoomService(RoomRepo, UserRepo, Matchmaking, SocialSvc, Emitter);
-const Controller = new SocketController(IoInstance, RoomSvc, SocialSvc, Matchmaking, RoomRepo, UserRepo, Limiter, GroupRepo, PushSvc);
+const Controller = new SocketController(IoInstance, RoomSvc, SocialSvc, Matchmaking, RoomRepo, UserRepo, Limiter, GroupRepo, PushSvc, TransferSvc);
 
 Controller.Attach();
 

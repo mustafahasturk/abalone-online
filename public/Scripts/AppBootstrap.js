@@ -1274,6 +1274,97 @@
         await this.Online.SetServerUrl(Url);
       });
 
+      const SetTransferTab = (TabName) => {
+        document.querySelectorAll('#TransferModeTabs .seg-btn').forEach((Btn) => {
+          Btn.classList.toggle('active', Btn.dataset.transferTab === TabName);
+        });
+        this.El('TransferPaneSend').classList.toggle('hidden', TabName !== 'send');
+        this.El('TransferPaneReceive').classList.toggle('hidden', TabName !== 'receive');
+      };
+
+      if (this.El('BtnOpenTransferModal')) {
+        this.El('BtnOpenTransferModal').addEventListener('click', () => {
+          SetTransferTab(this.Store.Username ? 'send' : 'receive');
+          this.El('TransferCodeBox').classList.add('hidden');
+          this.El('BtnCopyTransferCode').classList.add('hidden');
+          this.El('InputTransferCode').value = '';
+          this.El('TransferModal').classList.remove('hidden');
+        });
+      }
+      if (this.El('BtnCloseTransferModal')) {
+        this.El('BtnCloseTransferModal').addEventListener('click', () => {
+          this.El('TransferModal').classList.add('hidden');
+        });
+      }
+      document.querySelectorAll('#TransferModeTabs .seg-btn').forEach((Btn) => {
+        Btn.addEventListener('click', () => SetTransferTab(Btn.dataset.transferTab));
+      });
+      if (this.El('BtnGenerateTransferCode')) {
+        this.El('BtnGenerateTransferCode').addEventListener('click', () => {
+          this.RequireProfile(async () => {
+            const Bundle = this.Store.ExportTransferBundle();
+            const Res = await this.Online.CreateTransferCode(Bundle);
+            if (Res && Res.Ok && Res.Code) {
+              this.El('TransferGeneratedCode').textContent = Res.Code;
+              this.El('TransferCodeBox').classList.remove('hidden');
+              this.El('BtnCopyTransferCode').classList.remove('hidden');
+            } else {
+              this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'TransferFailed'));
+            }
+          });
+        });
+      }
+      if (this.El('BtnCopyTransferCode')) {
+        this.El('BtnCopyTransferCode').addEventListener('click', async () => {
+          const Code = this.El('TransferGeneratedCode').textContent;
+          if (!Code || Code === '------') return;
+          try {
+            await navigator.clipboard.writeText(Code);
+            this.ShowToast(this.I18n.Translate('ToastTransferCodeCopied'));
+          } catch (_) {
+            this.ShowToast(Code);
+          }
+        });
+      }
+      if (this.El('BtnClaimTransferCode')) {
+        this.El('BtnClaimTransferCode').addEventListener('click', async () => {
+          const Code = this.El('InputTransferCode').value.trim().toUpperCase();
+          if (Code.length !== 6) {
+            this.ShowToast(this.I18n.Translate('ToastEnterTransferCode'));
+            return;
+          }
+          const Res = await this.Online.ClaimTransferCode(Code);
+          if (!Res || !Res.Ok || !Res.Bundle) {
+            this.ShowToast(this.I18n.TranslateError((Res && Res.ErrorCode) || 'TransferNotFound'));
+            return;
+          }
+          const Imported = await this.Store.ImportTransferBundle(Res.Bundle);
+          if (!Imported) {
+            this.ShowToast(this.I18n.TranslateError('TransferInvalidData'));
+            return;
+          }
+          const NextTheme = this.Storage.Get('AbaloneTheme', 'dark');
+          document.documentElement.setAttribute('data-theme', NextTheme);
+          this.I18n.SetLocale(this.Storage.Get('AbaloneLocale', this.I18n.GetLocale()));
+          this.El('LanguageSelect').value = this.I18n.GetLocale();
+          this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
+          this.UpdateAllNotifyPrompts();
+          this.SocialView.ResetDmPane();
+          this.SocialView.UpdateProfileUi();
+          this.SocialView.UpdateBadges();
+          this.SocialView.RenderHomeDashboard();
+          this.SocialView.RenderFriendsView();
+          this.SocialView.RenderHistoryView();
+          this.SocialView.RenderDmThreads();
+          this.Online.RegisterUser(this.Store.GetUserPayload(), () => {
+            this.SocialView.RefreshFriendsStatuses();
+            this.Notify.SyncPushSubscription(this.Online);
+          });
+          this.El('TransferModal').classList.add('hidden');
+          this.ShowToast(this.I18n.Translate('ToastTransferComplete'));
+        });
+      }
+
       const TriggerInstall = async () => {
         if (this.DeferredInstallPrompt) {
           this.DeferredInstallPrompt.prompt();

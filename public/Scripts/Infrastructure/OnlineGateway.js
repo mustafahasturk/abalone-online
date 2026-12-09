@@ -271,6 +271,14 @@
       return this.EmitWithAck('RemovePushSubscription', { Endpoint });
     }
 
+    CreateTransferCode(Bundle) {
+      return this.EmitWithAck('CreateTransferCode', { Bundle }, 10000);
+    }
+
+    ClaimTransferCode(Code) {
+      return this.EmitWithAck('ClaimTransferCode', { Code }, 10000);
+    }
+
     GetActiveUsers() {
       return this.EmitWithAck('GetActiveUsers', {});
     }

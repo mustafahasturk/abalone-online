@@ -201,6 +201,95 @@
       this.MatchHistory = this.Storage.GetJson('AbaloneHistory', []);
     }
 
+    TrimMapForTransfer(MapObj, PerThreadLimit) {
+      const Next = {};
+      for (const [Key, List] of Object.entries(MapObj || {})) {
+        if (!Array.isArray(List)) continue;
+        Next[Key] = List.slice(-PerThreadLimit);
+      }
+      return Next;
+    }
+
+    ExportTransferBundle() {
+      const Bundle = {
+        Version: 1,
+        UserId: this.UserId,
+        Username: this.Username || '',
+        Avatar: this.Avatar || 'preset:0',
+        Elo: this.Elo || 1000,
+        Stats: this.Stats || { Played: 0, Won: 0 },
+        Friends: Array.isArray(this.Friends) ? this.Friends : [],
+        FriendRequests: Array.isArray(this.FriendRequests) ? this.FriendRequests : [],
+        Groups: Array.isArray(this.Groups) ? this.Groups : [],
+        DirectMessages: this.TrimMapForTransfer(this.DirectMessages, 120),
+        GroupMessages: this.TrimMapForTransfer(this.GroupMessages, 120),
+        UnreadDms: this.UnreadDms || {},
+        UnreadGroupMsgs: this.UnreadGroupMsgs || {},
+        MatchHistory: Array.isArray(this.MatchHistory) ? this.MatchHistory.slice(0, 25) : [],
+        Locale: this.Storage.Get('AbaloneLocale', null),
+        Theme: this.Storage.Get('AbaloneTheme', 'dark'),
+        Sound: this.Storage.Get('AbaloneSound', 'true')
+      };
+
+      const MaxBytes = 400000;
+      if (JSON.stringify(Bundle).length > MaxBytes) {
+        Bundle.MatchHistory = Bundle.MatchHistory.map((M) => ({ ...M, Snapshots: [] }));
+      }
+      if (JSON.stringify(Bundle).length > MaxBytes) {
+        Bundle.DirectMessages = this.TrimMapForTransfer(Bundle.DirectMessages, 40);
+        Bundle.GroupMessages = this.TrimMapForTransfer(Bundle.GroupMessages, 40);
+      }
+      return Bundle;
+    }
+
+    async ImportTransferBundle(Bundle) {
+      if (!Bundle || typeof Bundle !== 'object' || typeof Bundle.UserId !== 'string' || !Bundle.UserId.trim()) {
+        return false;
+      }
+
+      const CleanUserId = Bundle.UserId.trim().slice(0, 40);
+      this.UserId = CleanUserId;
+      this.Tag = ComputeUserTag(CleanUserId);
+      this.Storage.Set('AbaloneUserId', CleanUserId);
+      this.Storage.Set('AbaloneUsername', typeof Bundle.Username === 'string' ? Bundle.Username.slice(0, 18) : '');
+      this.Storage.Set('AbaloneAvatar', typeof Bundle.Avatar === 'string' ? Bundle.Avatar : 'preset:0');
+      this.Storage.Set('AbaloneElo', Math.max(100, Math.min(3500, Number(Bundle.Elo) || 1000)));
+      this.Storage.SetJson('AbaloneStats', Bundle.Stats && typeof Bundle.Stats === 'object' ? Bundle.Stats : { Played: 0, Won: 0 });
+      this.Storage.SetJson('AbaloneFriends', Array.isArray(Bundle.Friends) ? Bundle.Friends : []);
+      this.Storage.SetJson('AbaloneFriendReqs', Array.isArray(Bundle.FriendRequests) ? Bundle.FriendRequests : []);
+      this.Storage.SetJson('AbaloneGroups', Array.isArray(Bundle.Groups) ? Bundle.Groups : []);
+      this.Storage.SetJson('AbaloneUnreadDms', Bundle.UnreadDms && typeof Bundle.UnreadDms === 'object' ? Bundle.UnreadDms : {});
+      this.Storage.SetJson('AbaloneUnreadGroupMsgs', Bundle.UnreadGroupMsgs && typeof Bundle.UnreadGroupMsgs === 'object' ? Bundle.UnreadGroupMsgs : {});
+      this.Storage.SetJson('AbaloneHistory', Array.isArray(Bundle.MatchHistory) ? Bundle.MatchHistory.slice(0, 25) : []);
+
+      if (Bundle.Locale === 'tr' || Bundle.Locale === 'en') {
+        this.Storage.Set('AbaloneLocale', Bundle.Locale);
+      }
+      if (Bundle.Theme === 'dark' || Bundle.Theme === 'light') {
+        this.Storage.Set('AbaloneTheme', Bundle.Theme);
+      }
+      if (Bundle.Sound === 'true' || Bundle.Sound === 'false') {
+        this.Storage.Set('AbaloneSound', Bundle.Sound);
+      }
+
+      this.DirectMessages = Bundle.DirectMessages && typeof Bundle.DirectMessages === 'object' ? Bundle.DirectMessages : {};
+      this.GroupMessages = Bundle.GroupMessages && typeof Bundle.GroupMessages === 'object' ? Bundle.GroupMessages : {};
+      this.PersistMessagesMap('AbaloneDms', this.DirectMessages);
+      this.PersistMessagesMap('AbaloneGroupMsgs', this.GroupMessages);
+
+      if (this.Media && typeof this.Media.SaveChatThread === 'function') {
+        for (const [PeerId, List] of Object.entries(this.DirectMessages)) {
+          if (Array.isArray(List)) await this.Media.SaveChatThread(`dm:${PeerId}`, List);
+        }
+        for (const [GroupId, List] of Object.entries(this.GroupMessages)) {
+          if (Array.isArray(List)) await this.Media.SaveChatThread(`group:${GroupId}`, List);
+        }
+      }
+
+      this.ReloadFromStorage();
+      return true;
+    }
+
     ResolveUserId() {
       let Id = this.Storage.Get('AbaloneUserId');
       if (!Id) {

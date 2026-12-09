@@ -602,6 +602,13 @@
             </div>
             <div class="setting-row">
               <div>
+                <strong data-i18n="TransferDataTitle">Transfer Account &amp; Data</strong>
+                <span data-i18n="TransferDataDesc">Move your profile, friends, and chats to Home Screen app or another device</span>
+              </div>
+              <button class="btn-secondary" id="BtnOpenTransferModal" data-i18n="TransferBtn">Transfer</button>
+            </div>
+            <div class="setting-row">
+              <div>
                 <strong data-i18n="ServerUrlTitle">Server Address</strong>
                 <span data-i18n="ServerUrlDesc">P2P or custom Render server</span>
               </div>
@@ -1043,6 +1050,40 @@
       <div class="modal-actions">
         <button class="btn-outline" id="BtnCloseServer" data-i18n="Close">Close</button>
         <button class="btn-solid" id="BtnSaveServer" data-i18n="Save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="TransferModal">
+    <div class="modal-card">
+      <div class="modal-head-row">
+        <h3 data-i18n="TransferDataTitle">Transfer Account &amp; Data</h3>
+        <button class="icon-circle-btn sm" id="BtnCloseTransferModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p data-i18n="TransferModalDesc">Use a one-time 6-character code to move your account between Safari and the Home Screen app or to another device.</p>
+      <div class="segmented-control" id="TransferModeTabs">
+        <button type="button" class="seg-btn active" data-transfer-tab="send" data-i18n="TransferSendTab">Send from This Device</button>
+        <button type="button" class="seg-btn" data-transfer-tab="receive" data-i18n="TransferReceiveTab">Receive on This Device</button>
+      </div>
+      <div class="transfer-pane" id="TransferPaneSend">
+        <p class="transfer-hint" data-i18n="TransferSendHint">Generate a code here, then enter it on your Home Screen app or target device within 5 minutes.</p>
+        <div class="transfer-code-box hidden" id="TransferCodeBox">
+          <strong class="transfer-code-value" id="TransferGeneratedCode">------</strong>
+          <span class="transfer-code-meta" data-i18n="TransferCodeValidity">Valid for 5 minutes · Single use</span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary hidden" id="BtnCopyTransferCode" data-i18n="CopyCodeBtn">Copy Code</button>
+          <button type="button" class="btn-solid" id="BtnGenerateTransferCode" data-i18n="GenerateTransferCode">Generate 6-Digit Code</button>
+        </div>
+      </div>
+      <div class="transfer-pane hidden" id="TransferPaneReceive">
+        <p class="transfer-hint" data-i18n="TransferReceiveHint">Enter the 6-character code generated on your other browser. This replaces local data on this device.</p>
+        <input type="text" id="InputTransferCode" maxlength="6" data-i18n-placeholder="TransferCodePlaceholder" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.16em;font-weight:700;text-align:center" />
+        <div class="modal-actions">
+          <button type="button" class="btn-solid" id="BtnClaimTransferCode" data-i18n="ClaimTransferBtn">Restore Data</button>
+        </div>
       </div>
     </div>
   </div>
