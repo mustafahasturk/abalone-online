@@ -25,7 +25,9 @@
         OnModeChange: (Mode) => this.UpdateOnlineModeLabel(Mode),
         OnRegistered: () => {
           this.SocialView.RefreshActiveUsers();
-          if (this.Store.Friends.length > 0) this.SocialView.RefreshFriendsStatuses();
+          if (this.Store.Friends.length > 0 || this.Store.Groups.length > 0) {
+            this.SocialView.RefreshFriendsStatuses();
+          }
         },
         OnConnectionStatus: (Connected, PingMs, ServerOffset) => this.OnConnectionStatus(Connected, PingMs, ServerOffset),
         OnServerStats: (Stats) => this.OnServerStats(Stats),
@@ -324,7 +326,7 @@
     OnDirectMessagesDelivered(PeerId, MsgIds) {
       if (this.Store.MarkDirectMessagesDelivered(PeerId, MsgIds)) {
         if (this.SocialView.ActiveDmPeerId === PeerId && !this.El('ViewMessages').classList.contains('hidden')) {
-          this.SocialView.RenderDmConversation(PeerId);
+          this.SocialView.RenderDmConversation(PeerId, { ForceBottom: false });
         }
       }
     }
@@ -336,7 +338,7 @@
       this.SocialView.RenderFriendsView();
       this.SocialView.RenderDmThreads();
       if (this.SocialView.ActiveThreadType === 'group' && this.SocialView.ActiveGroupId === Group.GroupId) {
-        this.SocialView.RenderGroupConversation(Group.GroupId);
+        this.SocialView.RenderGroupConversation(Group.GroupId, { ForceBottom: false });
       }
     }
 
@@ -383,12 +385,23 @@
       });
       if (!Added) return;
 
+      if (this.Store.GetUserStatus(Msg.FromUserId) === 'offline') {
+        this.Store.UpdateFriendStatus({
+          UserId: Msg.FromUserId,
+          Username: Msg.FromUsername,
+          Tag: Msg.FromTag,
+          Status: 'online'
+        });
+      }
+
       const ViewingGroup = this.SocialView.ActiveThreadType === 'group'
         && this.SocialView.ActiveGroupId === Msg.GroupId
         && !this.El('ViewMessages').classList.contains('hidden');
 
       if (ViewingGroup) {
-        this.SocialView.RenderGroupConversation(Msg.GroupId);
+        this.SocialView.UpdateGroupHeaderStatus(Msg.GroupId);
+        const GroupList = this.Store.GroupMessages[Msg.GroupId] || [];
+        this.SocialView.AppendLiveMessage('group', Msg.GroupId, GroupList[GroupList.length - 1]);
       } else {
         this.Store.IncrementUnreadGroup(Msg.GroupId);
         this.SocialView.UpdateBadges();
@@ -421,6 +434,9 @@
       this.SocialView.RenderDmThreads();
       if (this.SocialView.ActiveDmPeerId === Data.UserId) {
         this.SocialView.UpdateDmHeaderStatus(Data.UserId);
+      }
+      if (this.SocialView.ActiveThreadType === 'group' && this.SocialView.ActiveGroupId) {
+        this.SocialView.UpdateGroupHeaderStatus(this.SocialView.ActiveGroupId);
       }
     }
 
@@ -462,7 +478,8 @@
       if (!Added) return;
 
       if (this.SocialView.ActiveDmPeerId === Msg.FromUserId && !this.El('ViewMessages').classList.contains('hidden')) {
-        this.SocialView.RenderDmConversation(Msg.FromUserId);
+        const DmList = this.Store.DirectMessages[Msg.FromUserId] || [];
+        this.SocialView.AppendLiveMessage('dm', Msg.FromUserId, DmList[DmList.length - 1]);
       } else {
         this.Store.IncrementUnreadDm(Msg.FromUserId);
         this.SocialView.UpdateBadges();
@@ -549,12 +566,14 @@
         this.SocialView.RenderFriendsView();
       } else if (Route.View === 'messages') {
         this.El('ViewMessages').classList.remove('hidden');
+        if (this.SocialView.DmScroll) this.SocialView.DmScroll.SyncAfterLayout();
         this.SocialView.UpdateChatNotifyPrompt();
+        this.SocialView.RefreshFriendsStatuses();
         this.SocialView.RenderDmThreads();
         if (this.SocialView.ActiveThreadType === 'group' && this.SocialView.ActiveGroupId) {
-          this.SocialView.RenderGroupConversation(this.SocialView.ActiveGroupId);
+          this.SocialView.RenderGroupConversation(this.SocialView.ActiveGroupId, { ForceBottom: false });
         } else if (this.SocialView.ActiveDmPeerId) {
-          this.SocialView.RenderDmConversation(this.SocialView.ActiveDmPeerId);
+          this.SocialView.RenderDmConversation(this.SocialView.ActiveDmPeerId, { ForceBottom: false });
         }
       } else if (Route.View === 'history') {
         this.El('ViewHistory').classList.remove('hidden');

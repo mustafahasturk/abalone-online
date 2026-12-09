@@ -189,3 +189,101 @@ Test('AttachLongPressCopy triggers on hold, cancels on move, and suppresses post
     else delete globalThis.document;
   }
 });
+
+Test('CreateChatScrollController preserves scroll state, tracks unread count, and resets on bottom', () => {
+  function CreateClassList(Initial = []) {
+    const SetObj = new Set(Initial);
+    return {
+      add: (Cls) => SetObj.add(Cls),
+      remove: (Cls) => SetObj.delete(Cls),
+      toggle: (Cls, Force) => {
+        if (Force === undefined) {
+          if (SetObj.has(Cls)) SetObj.delete(Cls);
+          else SetObj.add(Cls);
+        } else if (Force) {
+          SetObj.add(Cls);
+        } else {
+          SetObj.delete(Cls);
+        }
+      },
+      contains: (Cls) => SetObj.has(Cls)
+    };
+  }
+
+  function CreateMockElement(Extra = {}) {
+    const Listeners = new Map();
+    return {
+      ...Extra,
+      addEventListener(Type, Handler) {
+        Listeners.set(Type, Handler);
+      },
+      removeEventListener(Type, Handler) {
+        if (Listeners.get(Type) === Handler) Listeners.delete(Type);
+      },
+      dispatch(Type, Ev = {}) {
+        const Handler = Listeners.get(Type);
+        if (Handler) Handler(Ev);
+      }
+    };
+  }
+
+  const Box = CreateMockElement({
+    scrollHeight: 1000,
+    clientHeight: 400,
+    scrollTop: 600,
+    scrollTo({ top }) {
+      this.scrollTop = top;
+    }
+  });
+  const Button = CreateMockElement({ classList: CreateClassList(['hidden']) });
+  const Badge = { textContent: '0', classList: CreateClassList(['hidden']) };
+
+  const Ctrl = MessageHelper.CreateChatScrollController(Box, Button, Badge, {
+    FollowThresholdPx: 56,
+    ShowButtonThresholdPx: 100
+  });
+
+  try {
+    Assert.equal(Ctrl.IsFollowingBottom(), true);
+    Assert.equal(Button.classList.contains('hidden'), true);
+
+    // User scrolls up to read older messages
+    Box.scrollTop = 200;
+    Box.dispatch('scroll');
+    Assert.equal(Ctrl.IsFollowingBottom(), false);
+    Assert.equal(Button.classList.contains('hidden'), false);
+    Assert.equal(Badge.classList.contains('hidden'), true);
+
+    // Incoming messages arrive while reading above
+    Ctrl.NotifyNewMessages(2);
+    Assert.equal(Ctrl.GetUnreadCount(), 2);
+    Assert.equal(Badge.classList.contains('hidden'), false);
+    Assert.equal(Badge.textContent, '2');
+
+    // Over 99 unread messages caps display at 99+
+    Ctrl.NotifyNewMessages(100);
+    Assert.equal(Badge.textContent, '99+');
+
+    // Clicking button jumps to bottom and resets unread state
+    Button.dispatch('click');
+    Assert.equal(Box.scrollTop, 1000);
+    Assert.equal(Ctrl.GetUnreadCount(), 0);
+    Assert.equal(Ctrl.IsFollowingBottom(), true);
+    Assert.equal(Button.classList.contains('hidden'), true);
+    Assert.equal(Badge.classList.contains('hidden'), true);
+
+    // Scrolling up again and manually returning to bottom also clears unread
+    Box.scrollTop = 100;
+    Box.dispatch('scroll');
+    Ctrl.NotifyNewMessages(1);
+    Assert.equal(Ctrl.GetUnreadCount(), 1);
+
+    Box.scrollTop = 580;
+    Box.dispatch('scroll');
+    Assert.equal(Ctrl.GetUnreadCount(), 0);
+    Assert.equal(Ctrl.IsFollowingBottom(), true);
+    Assert.equal(Button.classList.contains('hidden'), true);
+  } finally {
+    Ctrl.Destroy();
+  }
+});

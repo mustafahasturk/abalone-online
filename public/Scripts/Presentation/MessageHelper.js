@@ -345,12 +345,170 @@
     };
   }
 
+  /**
+   * Manages sticky-bottom scrolling, scroll-to-bottom button visibility,
+   * and unread incoming-message counts for a scrollable chat container.
+   */
+  function CreateChatScrollController(Box, ButtonEl, BadgeEl, Options = {}) {
+    const FollowThresholdPx = Options.FollowThresholdPx || 56;
+    const ShowButtonThresholdPx = Options.ShowButtonThresholdPx || 100;
+    const SettleBottomPx = 40;
+
+    let UnreadCount = 0;
+    let FollowingBottom = true;
+    let SmoothScrolling = false;
+    let SmoothTimer = null;
+    let LastKnownScrollTop = 0;
+
+    function GetDistanceFromBottom() {
+      if (!Box) return 0;
+      return Math.max(0, Box.scrollHeight - Box.scrollTop - Box.clientHeight);
+    }
+
+    function IsVisible() {
+      return Boolean(Box && Box.clientHeight > 0);
+    }
+
+    function IsFollowingBottom() {
+      if (!IsVisible()) return FollowingBottom;
+      return FollowingBottom && (SmoothScrolling || GetDistanceFromBottom() <= FollowThresholdPx);
+    }
+
+    function UpdateUi() {
+      if (!ButtonEl) return;
+      const Dist = GetDistanceFromBottom();
+      const ShouldShow = UnreadCount > 0 || (IsVisible() && !SmoothScrolling && Dist > ShowButtonThresholdPx);
+      ButtonEl.classList.toggle('hidden', !ShouldShow);
+
+      if (BadgeEl) {
+        BadgeEl.classList.toggle('hidden', UnreadCount <= 0);
+        if (UnreadCount > 0) {
+          BadgeEl.textContent = UnreadCount > 99 ? '99+' : String(UnreadCount);
+        }
+      }
+    }
+
+    function StopSmoothScroll() {
+      SmoothScrolling = false;
+      clearTimeout(SmoothTimer);
+      SmoothTimer = null;
+    }
+
+    function ScrollToBottom(Smooth = false) {
+      if (!Box) return;
+      UnreadCount = 0;
+      FollowingBottom = true;
+
+      if (Smooth && typeof Box.scrollTo === 'function') {
+        StopSmoothScroll();
+        SmoothScrolling = true;
+        SmoothTimer = setTimeout(() => {
+          SmoothScrolling = false;
+          UpdateUi();
+        }, 450);
+        Box.scrollTo({ top: Box.scrollHeight, behavior: 'smooth' });
+      } else {
+        StopSmoothScroll();
+        Box.scrollTop = Box.scrollHeight;
+        LastKnownScrollTop = Box.scrollTop;
+      }
+      UpdateUi();
+    }
+
+    function NotifyNewMessages(Count = 1) {
+      if (Count <= 0) return;
+      FollowingBottom = false;
+      UnreadCount += Count;
+      UpdateUi();
+    }
+
+    function Reset() {
+      StopSmoothScroll();
+      UnreadCount = 0;
+      FollowingBottom = true;
+      LastKnownScrollTop = 0;
+      UpdateUi();
+    }
+
+    function SyncAfterLayout() {
+      if (!IsVisible()) return;
+      if (FollowingBottom) {
+        Box.scrollTop = Box.scrollHeight;
+        LastKnownScrollTop = Box.scrollTop;
+        UnreadCount = 0;
+      } else {
+        if (Box.scrollTop === 0 && LastKnownScrollTop > 0) {
+          Box.scrollTop = LastKnownScrollTop;
+        }
+        if (GetDistanceFromBottom() <= SettleBottomPx) {
+          FollowingBottom = true;
+          UnreadCount = 0;
+        }
+      }
+      UpdateUi();
+    }
+
+    const OnScroll = () => {
+      if (!IsVisible()) return;
+      LastKnownScrollTop = Box.scrollTop;
+      const Dist = GetDistanceFromBottom();
+      if (Dist <= SettleBottomPx) {
+        StopSmoothScroll();
+        FollowingBottom = true;
+        UnreadCount = 0;
+      } else if (!SmoothScrolling) {
+        FollowingBottom = Dist <= FollowThresholdPx;
+      }
+      UpdateUi();
+    };
+
+    const OnUserInterrupt = () => {
+      if (SmoothScrolling) {
+        StopSmoothScroll();
+        FollowingBottom = GetDistanceFromBottom() <= FollowThresholdPx;
+        UpdateUi();
+      }
+    };
+
+    const OnButtonClick = () => ScrollToBottom(true);
+
+    if (Box) {
+      Box.addEventListener('scroll', OnScroll, { passive: true });
+      Box.addEventListener('wheel', OnUserInterrupt, { passive: true });
+      Box.addEventListener('pointerdown', OnUserInterrupt, { passive: true });
+    }
+    if (ButtonEl) {
+      ButtonEl.addEventListener('click', OnButtonClick);
+    }
+
+    return {
+      IsFollowingBottom,
+      ScrollToBottom,
+      NotifyNewMessages,
+      Reset,
+      SyncAfterLayout,
+      GetUnreadCount: () => UnreadCount,
+      Destroy() {
+        StopSmoothScroll();
+        if (Box) {
+          Box.removeEventListener('scroll', OnScroll);
+          Box.removeEventListener('wheel', OnUserInterrupt);
+          Box.removeEventListener('pointerdown', OnUserInterrupt);
+        }
+        if (ButtonEl) {
+          ButtonEl.removeEventListener('click', OnButtonClick);
+        }
+      }
+    };
+  }
+
   return {
     TrimTrailingUrlPunctuation,
     NormalizeSafeHref,
     TokenizeMessageLinks,
     RenderMessageText,
     CopyText,
-    AttachLongPressCopy
+    AttachLongPressCopy,
+    CreateChatScrollController
   };
 }));

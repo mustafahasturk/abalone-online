@@ -473,8 +473,14 @@
                 <button type="button" class="btn-secondary sm" id="BtnDismissChatNotify" data-i18n="LaterBtn">Later</button>
               </div>
             </div>
-            <div class="dm-messages" id="DmMessagesBox">
-              <div class="empty-state" data-i18n="DmEmptyPlaceholder">You can chat with friends even outside games.</div>
+            <div class="chat-scroll-stage">
+              <div class="dm-messages" id="DmMessagesBox">
+                <div class="empty-state" data-i18n="DmEmptyPlaceholder">You can chat with friends even outside games.</div>
+              </div>
+              <button type="button" class="scroll-bottom-btn hidden" id="BtnDmScrollBottom" data-i18n-title="ScrollToBottom" aria-label="Scroll to bottom">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                <span class="scroll-bottom-badge hidden" id="DmScrollUnreadBadge">0</span>
+              </button>
             </div>
             <div class="dm-offline-banner hidden" id="DmOfflineBanner"></div>
             <div class="img-preview-bar hidden" id="DmImagePreview">
@@ -735,7 +741,13 @@
                   <button type="button" class="btn-secondary sm" id="BtnDismissRoomNotify" data-i18n="LaterBtn">Later</button>
                 </div>
               </div>
-              <div class="chat-messages" id="ChatMessages"></div>
+              <div class="chat-scroll-stage">
+                <div class="chat-messages" id="ChatMessages"></div>
+                <button type="button" class="scroll-bottom-btn hidden" id="BtnRoomScrollBottom" data-i18n-title="ScrollToBottom" aria-label="Scroll to bottom">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                  <span class="scroll-bottom-badge hidden" id="RoomScrollUnreadBadge">0</span>
+                </button>
+              </div>
               <div class="quick-phrases" id="QuickPhrases">
                 <button type="button" class="phrase-chip" data-i18n="QuickHello">Hello</button>
                 <button type="button" class="phrase-chip" data-i18n="QuickGoodLuck">Good luck!</button>

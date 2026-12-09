@@ -306,6 +306,10 @@
           if (Data.Tag) Member.Tag = Data.Tag;
           if (Data.Avatar) Member.Avatar = Data.Avatar;
           if (Data.Elo) Member.Elo = Data.Elo;
+          if (Data.Status) {
+            Member.Status = Data.Status;
+            Member.RoomCode = Data.Status === 'in_game' ? (Data.RoomCode || null) : null;
+          }
           GroupChanged = true;
         }
       });
@@ -314,11 +318,37 @@
       }
     }
 
+    GetUserStatus(UserId) {
+      if (!UserId) return 'offline';
+      const Friend = this.Friends.find((F) => F.UserId === UserId);
+      if (Friend && Friend.Status) return Friend.Status;
+      for (const Group of this.Groups) {
+        if (!Array.isArray(Group.Members)) continue;
+        const Member = Group.Members.find((M) => M.UserId === UserId);
+        if (Member && Member.Status) return Member.Status;
+      }
+      return 'offline';
+    }
+
     UpsertGroup(Group) {
       if (!Group || !Group.GroupId) return;
       const Index = this.Groups.findIndex((G) => G.GroupId === Group.GroupId);
-      if (Index === -1) this.Groups.unshift(Group);
-      else this.Groups[Index] = Group;
+      let NextGroup = Group;
+      if (Index !== -1 && Array.isArray(Group.Members)) {
+        const PrevMembers = Array.isArray(this.Groups[Index].Members) ? this.Groups[Index].Members : [];
+        const PrevById = new Map(PrevMembers.map((M) => [M.UserId, M]));
+        NextGroup = {
+          ...Group,
+          Members: Group.Members.map((M) => {
+            const Prev = PrevById.get(M.UserId);
+            return Prev && Prev.Status
+              ? { ...M, Status: Prev.Status, RoomCode: Prev.RoomCode || null }
+              : M;
+          })
+        };
+      }
+      if (Index === -1) this.Groups.unshift(NextGroup);
+      else this.Groups[Index] = NextGroup;
       this.Storage.SetJson('AbaloneGroups', this.Groups);
     }
 

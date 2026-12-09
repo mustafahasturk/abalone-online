@@ -384,7 +384,10 @@
       ActiveGameVs: 'vs {Name}',
       ReturnToActiveMatch: 'Active match in progress — Tap to return',
       ToastMessageCopied: 'Message copied.',
-      ToastCopyFailed: 'Could not copy message.'
+      ToastCopyFailed: 'Could not copy message.',
+      ScrollToBottom: 'Scroll to bottom',
+      GroupActiveMembers: 'Active: {Names}',
+      GroupNoOneActive: 'No one active'
     },
     tr: {
       NavPlay: 'Oyna',
@@ -768,7 +771,10 @@
       ActiveGameVs: '{Name} ile maç',
       ReturnToActiveMatch: 'Devam eden maçın var — Dönmek için dokun',
       ToastMessageCopied: 'Mesaj kopyalandı.',
-      ToastCopyFailed: 'Mesaj kopyalanamadı.'
+      ToastCopyFailed: 'Mesaj kopyalanamadı.',
+      ScrollToBottom: 'En alta git',
+      GroupActiveMembers: 'Aktif: {Names}',
+      GroupNoOneActive: 'Kimse aktif değil'
     }
   };
 

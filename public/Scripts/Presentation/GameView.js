@@ -21,6 +21,7 @@
       this.PendingResignOverride = null;
       this.PendingRoomImage = null;
       this.SentFriendRequests = new Set();
+      this.ChatScroll = null;
 
       this.BindEvents();
     }
@@ -94,10 +95,13 @@
       this.El('ChatMessages').innerHTML = SystemText ? `<div class="chat-system">${SystemText}</div>` : '';
       this.El('MobileUnreadDot').classList.add('hidden');
       this.El('SideUnreadDot').classList.add('hidden');
+      if (this.ChatScroll) this.ChatScroll.Reset();
     }
 
     AppendChatMessage(Msg, Silent = false) {
       const Box = this.El('ChatMessages');
+      const WasFollowing = this.ChatScroll ? this.ChatScroll.IsFollowingBottom() : true;
+
       if (Msg.System) {
         const Div = document.createElement('div');
         Div.className = 'chat-system';
@@ -105,14 +109,18 @@
           ? this.I18n.TranslateSystem(Msg.SystemCode, Msg.Params || {})
           : (Msg.Text || '');
         Box.appendChild(Div);
-        Box.scrollTop = Box.scrollHeight;
+        if (Silent || WasFollowing) {
+          if (this.ChatScroll) this.ChatScroll.ScrollToBottom(false);
+          else Box.scrollTop = Box.scrollHeight;
+        }
         return;
       }
 
       const IsSpectatorMsg = Boolean(Msg.IsSpectator);
-      const IsMe = !IsSpectatorMsg && Msg.Color === this.Game.MyColor;
+      const IsMe = (!IsSpectatorMsg && Msg.Color === this.Game.MyColor)
+        || (IsSpectatorMsg && Boolean(this.Game.IsSpectator) && Msg.Username === this.Store.Username);
       const Div = document.createElement('div');
-      Div.className = `chat-msg ${IsSpectatorMsg ? 'spectator' : (IsMe ? 'me' : 'opp')}`;
+      Div.className = `chat-msg ${IsSpectatorMsg ? 'spectator' : (!IsMe ? 'opp' : 'me')}`;
 
       if (IsSpectatorMsg) {
         const Badge = document.createElement('span');
@@ -133,6 +141,11 @@
         ImgEl.addEventListener('click', () => {
           if (typeof this.OpenLightbox === 'function') this.OpenLightbox(Msg.Image);
         });
+        ImgEl.onload = () => {
+          if (this.ChatScroll && this.ChatScroll.IsFollowingBottom()) {
+            this.ChatScroll.ScrollToBottom(false);
+          }
+        };
         Div.appendChild(ImgEl);
       }
 
@@ -149,7 +162,13 @@
       }
 
       Box.appendChild(Div);
-      Box.scrollTop = Box.scrollHeight;
+
+      if (Silent || IsMe || WasFollowing) {
+        if (this.ChatScroll) this.ChatScroll.ScrollToBottom(false);
+        else Box.scrollTop = Box.scrollHeight;
+      } else if (this.ChatScroll) {
+        this.ChatScroll.NotifyNewMessages(1);
+      }
 
       if (!Silent) {
         const DrawerOpen = this.El('GameSidePanel').classList.contains('open');
@@ -461,7 +480,10 @@
       document.querySelectorAll('.side-tab').forEach((Tab) => Tab.classList.toggle('active', Tab.dataset.side === TabName));
       this.El('SideChatBody').classList.toggle('hidden', TabName !== 'chat');
       this.El('SideMovesBody').classList.toggle('hidden', TabName !== 'moves');
-      if (TabName === 'chat') this.El('SideUnreadDot').classList.add('hidden');
+      if (TabName === 'chat') {
+        this.El('SideUnreadDot').classList.add('hidden');
+        if (this.ChatScroll) this.ChatScroll.SyncAfterLayout();
+      }
     }
 
     ClearPendingRoomImage() {
@@ -629,6 +651,11 @@
           OnCopied: () => this.ShowToast(this.I18n.Translate('ToastMessageCopied')),
           OnError: () => this.ShowToast(this.I18n.Translate('ToastCopyFailed'))
         });
+        this.ChatScroll = MessageHelper.CreateChatScrollController(
+          this.El('ChatMessages'),
+          this.El('BtnRoomScrollBottom'),
+          this.El('RoomScrollUnreadBadge')
+        );
       }
 
       document.querySelectorAll('.side-tab').forEach((Tab) => {

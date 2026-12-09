@@ -40,6 +40,7 @@
       this.ActiveUsers = [];
       this.ActiveUsersTimer = null;
       this.VisibleMessageLimit = 120;
+      this.DmScroll = null;
 
       this.BindEvents();
     }
@@ -293,8 +294,19 @@
 
     async RefreshFriendsStatuses() {
       this.RefreshActiveUsers();
-      if (this.Online.Mode !== 'socket' || this.Store.Friends.length === 0) return;
-      const Ids = this.Store.Friends.map((F) => F.UserId);
+      if (this.Online.Mode !== 'socket') return;
+      const IdSet = new Set(this.Store.Friends.map((F) => F.UserId));
+      this.Store.Groups.forEach((Group) => {
+        if (!Array.isArray(Group.Members)) return;
+        Group.Members.forEach((Member) => {
+          if (Member && Member.UserId && Member.UserId !== this.Store.UserId) {
+            IdSet.add(Member.UserId);
+          }
+        });
+      });
+      const Ids = Array.from(IdSet);
+      if (Ids.length === 0) return;
+
       const Res = await this.Online.GetUsersStatus(Ids);
       if (Res && Res.Ok) {
         this.Store.Friends.forEach((Friend) => {
@@ -302,8 +314,33 @@
           else Friend.Status = 'offline';
         });
         this.Store.SaveFriends();
+
+        let GroupChanged = false;
+        this.Store.Groups.forEach((Group) => {
+          if (!Array.isArray(Group.Members)) return;
+          Group.Members.forEach((Member) => {
+            if (!Member || Member.UserId === this.Store.UserId) return;
+            const Next = Res.Statuses[Member.UserId];
+            if (Next) {
+              Object.assign(Member, Next);
+            } else {
+              Member.Status = 'offline';
+              Member.RoomCode = null;
+            }
+            GroupChanged = true;
+          });
+        });
+        if (GroupChanged) {
+          this.Store.Storage.SetJson('AbaloneGroups', this.Store.Groups);
+        }
+
         this.RenderFriendsView();
         this.RenderHomeDashboard();
+        if (this.ActiveThreadType === 'group' && this.ActiveGroupId) {
+          this.UpdateGroupHeaderStatus(this.ActiveGroupId);
+        } else if (this.ActiveDmPeerId) {
+          this.UpdateDmHeaderStatus(this.ActiveDmPeerId);
+        }
       }
     }
 
@@ -545,6 +582,7 @@
       if (this.El('DmMessagesBox')) {
         this.El('DmMessagesBox').innerHTML = `<div class="empty-state">${this.I18n.Translate('DmEmptyPlaceholder')}</div>`;
       }
+      if (this.DmScroll) this.DmScroll.Reset();
     }
 
     OpenDmWith(PeerId) {
@@ -561,7 +599,7 @@
       this.El('DmWorkspace').classList.add('chat-open');
       this.UpdateChatNotifyPrompt();
       this.RenderDmThreads();
-      this.RenderDmConversation(PeerId);
+      this.RenderDmConversation(PeerId, { ForceBottom: true });
     }
 
     OpenGroupChat(GroupId) {
@@ -580,14 +618,109 @@
       this.El('DmWorkspace').classList.add('chat-open');
       this.UpdateChatNotifyPrompt();
       this.RenderDmThreads();
-      this.RenderGroupConversation(GroupId);
+      this.RenderGroupConversation(GroupId, { ForceBottom: true });
+      this.RefreshFriendsStatuses();
     }
 
-    RenderMessagesList(Box, Messages, IsGroup, PreserveScroll = false) {
+    BuildMessageBubble(Msg, IsGroup) {
+      const Bubble = document.createElement('div');
+      Bubble.className = `dm-bubble ${Msg.FromMe ? 'me' : 'them'}`;
+
+      if (IsGroup && !Msg.FromMe && Msg.FromUsername) {
+        const SenderEl = document.createElement('div');
+        SenderEl.className = 'dm-bubble-sender';
+        SenderEl.textContent = Msg.FromTag ? `${Msg.FromUsername} #${Msg.FromTag}` : Msg.FromUsername;
+        Bubble.appendChild(SenderEl);
+      }
+
+      if (Msg.ImageId && this.Media) {
+        const ImgWrap = document.createElement('div');
+        ImgWrap.className = 'dm-img-wrap';
+        Bubble.appendChild(ImgWrap);
+        this.Media.GetImage(Msg.ImageId).then((DataUrl) => {
+          if (DataUrl) {
+            const ImgEl = document.createElement('img');
+            ImgEl.className = 'dm-img';
+            ImgEl.src = DataUrl;
+            ImgEl.alt = this.I18n.Translate('PhotoLabel');
+            ImgEl.addEventListener('click', () => {
+              if (typeof this.OpenLightbox === 'function') this.OpenLightbox(DataUrl);
+            });
+            ImgEl.onload = () => {
+              if (this.DmScroll && this.DmScroll.IsFollowingBottom()) {
+                this.DmScroll.ScrollToBottom(false);
+              }
+            };
+            ImgWrap.appendChild(ImgEl);
+          } else {
+            const Fallback = document.createElement('span');
+            Fallback.className = 'dm-img-expired';
+            Fallback.textContent = this.I18n.Translate('ImageExpiredLocal');
+            ImgWrap.appendChild(Fallback);
+          }
+        });
+      }
+
+      if (Msg.AudioId && this.Media) {
+        const AudioWrap = document.createElement('div');
+        AudioWrap.className = 'dm-audio-wrap';
+        Bubble.appendChild(AudioWrap);
+        this.Media.GetAudio(Msg.AudioId).then((DataUrl) => {
+          if (DataUrl) {
+            AudioWrap.appendChild(this.CreateVoicePlayerElement(DataUrl, Msg.AudioDuration || 0));
+          } else {
+            const Fallback = document.createElement('span');
+            Fallback.className = 'dm-img-expired';
+            Fallback.textContent = this.I18n.Translate('AudioExpiredLocal');
+            AudioWrap.appendChild(Fallback);
+          }
+        });
+      }
+
+      if (Msg.Text) {
+        Bubble.dataset.copyText = Msg.Text;
+        Bubble.classList.add('msg-copyable');
+        const TextSpan = document.createElement('div');
+        TextSpan.className = 'dm-bubble-text';
+        if (MessageHelper) {
+          MessageHelper.RenderMessageText(TextSpan, Msg.Text);
+        } else {
+          TextSpan.textContent = Msg.Text;
+        }
+        Bubble.appendChild(TextSpan);
+      }
+
+      const Meta = document.createElement('div');
+      Meta.className = 'dm-bubble-meta';
+      const TimeStr = Msg.Timestamp
+        ? new Date(Msg.Timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '';
+      if (!IsGroup && Msg.FromMe) {
+        const StatusLabel = Msg.Status === 'queued'
+          ? this.I18n.Translate('DmStatusQueued')
+          : this.I18n.Translate('DmStatusSent');
+        Meta.textContent = `${TimeStr} · ${StatusLabel}`;
+      } else {
+        Meta.textContent = TimeStr;
+      }
+      Bubble.appendChild(Meta);
+
+      return Bubble;
+    }
+
+    RenderMessagesList(Box, Messages, IsGroup, Options = {}) {
+      const { PreserveScroll = false, ForceBottom = false } = typeof Options === 'boolean'
+        ? { PreserveScroll: Options }
+        : (Options || {});
+
       if (Messages.length === 0) {
         Box.innerHTML = `<div class="empty-state">${this.I18n.Translate('DmSayHello')}</div>`;
+        if (this.DmScroll) this.DmScroll.Reset();
         return;
       }
+
+      const WasAtBottom = this.DmScroll ? this.DmScroll.IsFollowingBottom() : true;
+      const DistFromBottom = Math.max(0, Box.scrollHeight - Box.scrollTop);
       Box.innerHTML = '';
 
       let Slice = Messages;
@@ -601,125 +734,105 @@
         LoadBtn.addEventListener('click', () => {
           const PrevHeight = Box.scrollHeight;
           this.VisibleMessageLimit += 120;
-          this.RenderMessagesList(Box, Messages, IsGroup, true);
+          this.RenderMessagesList(Box, Messages, IsGroup, { PreserveScroll: true });
           Box.scrollTop = Box.scrollHeight - PrevHeight;
+          if (this.DmScroll) this.DmScroll.SyncAfterLayout();
         });
         Box.appendChild(LoadBtn);
       }
 
       Slice.forEach((Msg) => {
-        const Bubble = document.createElement('div');
-        Bubble.className = `dm-bubble ${Msg.FromMe ? 'me' : 'them'}`;
-
-        if (IsGroup && !Msg.FromMe && Msg.FromUsername) {
-          const SenderEl = document.createElement('div');
-          SenderEl.className = 'dm-bubble-sender';
-          SenderEl.textContent = Msg.FromTag ? `${Msg.FromUsername} #${Msg.FromTag}` : Msg.FromUsername;
-          Bubble.appendChild(SenderEl);
-        }
-
-        if (Msg.ImageId && this.Media) {
-          const ImgWrap = document.createElement('div');
-          ImgWrap.className = 'dm-img-wrap';
-          Bubble.appendChild(ImgWrap);
-          this.Media.GetImage(Msg.ImageId).then((DataUrl) => {
-            if (DataUrl) {
-              const ImgEl = document.createElement('img');
-              ImgEl.className = 'dm-img';
-              ImgEl.src = DataUrl;
-              ImgEl.alt = this.I18n.Translate('PhotoLabel');
-              ImgEl.addEventListener('click', () => {
-                if (typeof this.OpenLightbox === 'function') this.OpenLightbox(DataUrl);
-              });
-              ImgEl.onload = () => { Box.scrollTop = Box.scrollHeight; };
-              ImgWrap.appendChild(ImgEl);
-            } else {
-              const Fallback = document.createElement('span');
-              Fallback.className = 'dm-img-expired';
-              Fallback.textContent = this.I18n.Translate('ImageExpiredLocal');
-              ImgWrap.appendChild(Fallback);
-            }
-          });
-        }
-
-        if (Msg.AudioId && this.Media) {
-          const AudioWrap = document.createElement('div');
-          AudioWrap.className = 'dm-audio-wrap';
-          Bubble.appendChild(AudioWrap);
-          this.Media.GetAudio(Msg.AudioId).then((DataUrl) => {
-            if (DataUrl) {
-              AudioWrap.appendChild(this.CreateVoicePlayerElement(DataUrl, Msg.AudioDuration || 0));
-            } else {
-              const Fallback = document.createElement('span');
-              Fallback.className = 'dm-img-expired';
-              Fallback.textContent = this.I18n.Translate('AudioExpiredLocal');
-              AudioWrap.appendChild(Fallback);
-            }
-          });
-        }
-
-        if (Msg.Text) {
-          Bubble.dataset.copyText = Msg.Text;
-          Bubble.classList.add('msg-copyable');
-          const TextSpan = document.createElement('div');
-          TextSpan.className = 'dm-bubble-text';
-          if (MessageHelper) {
-            MessageHelper.RenderMessageText(TextSpan, Msg.Text);
-          } else {
-            TextSpan.textContent = Msg.Text;
-          }
-          Bubble.appendChild(TextSpan);
-        }
-
-        const Meta = document.createElement('div');
-        Meta.className = 'dm-bubble-meta';
-        const TimeStr = Msg.Timestamp
-          ? new Date(Msg.Timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : '';
-        if (!IsGroup && Msg.FromMe) {
-          const StatusLabel = Msg.Status === 'queued'
-            ? this.I18n.Translate('DmStatusQueued')
-            : this.I18n.Translate('DmStatusSent');
-          Meta.textContent = `${TimeStr} · ${StatusLabel}`;
-        } else {
-          Meta.textContent = TimeStr;
-        }
-        Bubble.appendChild(Meta);
-
-        Box.appendChild(Bubble);
+        Box.appendChild(this.BuildMessageBubble(Msg, IsGroup));
       });
-      if (!PreserveScroll) {
-        Box.scrollTop = Box.scrollHeight;
+
+      if (PreserveScroll) return;
+
+      if (ForceBottom || WasAtBottom) {
+        if (this.DmScroll) this.DmScroll.ScrollToBottom(false);
+        else Box.scrollTop = Box.scrollHeight;
+      } else {
+        Box.scrollTop = Math.max(0, Box.scrollHeight - DistFromBottom);
+        if (this.DmScroll) this.DmScroll.SyncAfterLayout();
       }
     }
 
-    RenderDmConversation(PeerId) {
+    AppendLiveMessage(ThreadType, ThreadId, Msg) {
+      if (!Msg) return;
+      const IsGroup = ThreadType === 'group';
+      const IsActive = IsGroup
+        ? (this.ActiveThreadType === 'group' && this.ActiveGroupId === ThreadId)
+        : (this.ActiveThreadType !== 'group' && this.ActiveDmPeerId === ThreadId);
+      if (!IsActive) return;
+
+      const Box = this.El('DmMessagesBox');
+      if (!Box) return;
+      const EmptyEl = Box.querySelector('.empty-state');
+      if (EmptyEl) EmptyEl.remove();
+
+      const WasFollowing = this.DmScroll ? this.DmScroll.IsFollowingBottom() : true;
+      Box.appendChild(this.BuildMessageBubble(Msg, IsGroup));
+
+      if (Msg.FromMe || WasFollowing) {
+        if (this.DmScroll) this.DmScroll.ScrollToBottom(false);
+        else Box.scrollTop = Box.scrollHeight;
+      } else if (this.DmScroll) {
+        this.DmScroll.NotifyNewMessages(1);
+      }
+    }
+
+    UpdateGroupHeaderStatus(GroupId) {
+      const Group = this.Store.GetGroup(GroupId);
+      if (!Group) return;
+      const Members = Array.isArray(Group.Members) ? Group.Members : [];
+      const OtherMembers = Members.filter((M) => M && M.UserId !== this.Store.UserId);
+      const ActiveMembers = OtherMembers.filter((M) => {
+        const Status = this.Store.GetUserStatus(M.UserId);
+        return Status === 'online' || Status === 'in_game';
+      });
+
+      this.El('DmPeerAvatar').innerHTML = Social.RenderGroupAvatarHtml(Group.Avatar, 'sm');
+      this.El('DmPeerName').textContent = Group.Name;
+
+      let ActiveSummary;
+      if (ActiveMembers.length > 0) {
+        const Names = ActiveMembers.map((M) => {
+          const Status = this.Store.GetUserStatus(M.UserId);
+          return Status === 'in_game'
+            ? `${M.Username} (${this.I18n.Translate('StatusInGame')})`
+            : M.Username;
+        }).join(', ');
+        ActiveSummary = this.I18n.Translate('GroupActiveMembers', { Names });
+      } else {
+        ActiveSummary = this.I18n.Translate('GroupNoOneActive');
+      }
+
+      this.El('DmPeerStatus').textContent = `${Members.length}/3 · ${ActiveSummary}`;
+    }
+
+    RenderDmConversation(PeerId, Options = {}) {
       this.UpdateDmHeaderStatus(PeerId);
       this.El('BtnDmChallenge').classList.remove('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.add('hidden');
       if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.remove('hidden');
       this.El('DmForm').classList.remove('hidden');
       const Box = this.El('DmMessagesBox');
-      this.RenderMessagesList(Box, this.Store.DirectMessages[PeerId] || [], false);
+      this.RenderMessagesList(Box, this.Store.DirectMessages[PeerId] || [], false, Options);
     }
 
-    RenderGroupConversation(GroupId) {
+    RenderGroupConversation(GroupId, Options = {}) {
       const Group = this.Store.GetGroup(GroupId);
       if (!Group) {
         this.ResetDmPane();
         return;
       }
-      const Members = Array.isArray(Group.Members) ? Group.Members : [];
-      this.El('DmPeerAvatar').innerHTML = Social.RenderGroupAvatarHtml(Group.Avatar, 'sm');
-      this.El('DmPeerName').textContent = Group.Name;
-      this.El('DmPeerStatus').textContent = `${Members.length}/3 · ${Members.map((M) => M.Username).join(', ')}`;
+      this.UpdateGroupHeaderStatus(GroupId);
       this.El('BtnDmChallenge').classList.add('hidden');
       if (this.El('BtnEditActiveGroup')) this.El('BtnEditActiveGroup').classList.remove('hidden');
       if (this.El('BtnRecordDmVoice')) this.El('BtnRecordDmVoice').classList.remove('hidden');
       if (this.El('DmOfflineBanner')) this.El('DmOfflineBanner').classList.add('hidden');
       this.El('DmForm').classList.remove('hidden');
       const Box = this.El('DmMessagesBox');
-      this.RenderMessagesList(Box, this.Store.GroupMessages[GroupId] || [], true);
+      this.RenderMessagesList(Box, this.Store.GroupMessages[GroupId] || [], true, Options);
     }
 
     UpdateGroupAvatarPreview() {
@@ -1577,6 +1690,11 @@
           OnCopied: () => this.ShowToast(this.I18n.Translate('ToastMessageCopied')),
           OnError: () => this.ShowToast(this.I18n.Translate('ToastCopyFailed'))
         });
+        this.DmScroll = MessageHelper.CreateChatScrollController(
+          this.El('DmMessagesBox'),
+          this.El('BtnDmScrollBottom'),
+          this.El('DmScrollUnreadBadge')
+        );
       }
 
       this.El('BtnDmChallenge').addEventListener('click', () => {
@@ -1661,7 +1779,7 @@
               await this.Media.SaveAudio(AudioId, AudioData);
             }
             if (IsGroup) {
-              this.Store.AppendGroupMessage(TargetId, {
+              const NewMsg = {
                 MsgId,
                 FromMe: true,
                 FromUserId: this.Store.UserId,
@@ -1672,11 +1790,13 @@
                 AudioId,
                 AudioDuration,
                 Timestamp: (Res.Message && Res.Message.Timestamp) || Date.now()
-              });
-              this.RenderGroupConversation(TargetId);
+              };
+              this.Store.AppendGroupMessage(TargetId, NewMsg);
+              this.AppendLiveMessage('group', TargetId, NewMsg);
             } else {
               this.Store.AppendDirectMessage(TargetId, true, Text, Date.now(), Status, MsgId, ImageId, AudioId, AudioDuration);
-              this.RenderDmConversation(TargetId);
+              const List = this.Store.DirectMessages[TargetId] || [];
+              this.AppendLiveMessage('dm', TargetId, List[List.length - 1]);
             }
             this.RenderDmThreads();
             if (!IsGroup && Res.Queued) this.ShowToast(this.I18n.Translate('ToastQueuedDm'));
