@@ -1142,7 +1142,7 @@ a { color: inherit; text-decoration: none; }
 }
 .lightbox-close {
   position: fixed;
-  top: 16px;
+  top: calc(16px + env(safe-area-inset-top));
   right: 16px;
   width: 40px;
   height: 40px;
@@ -1392,7 +1392,7 @@ a { color: inherit; text-decoration: none; }
 }
 .side-tab.active { color: var(--text); border-bottom-color: var(--accent); }
 
-.close-drawer-btn { display: none; border: none; background: transparent; color: var(--text-muted); padding: 8px; cursor: pointer; }
+.close-drawer-btn { display: none; border: none; background: transparent; color: var(--text-muted); min-width: 36px; min-height: 36px; justify-content: center; padding: 8px; cursor: pointer; }
 .unread-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 4px; vertical-align: middle; }
 
 .side-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -1618,13 +1618,15 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   z-index: 80;
 }
 
 .modal-card {
   width: 100%;
   max-width: 390px;
+  max-height: 100%;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -2064,7 +2066,7 @@ a { color: inherit; text-decoration: none; }
 
 .app-notice {
   position: fixed;
-  top: 16px;
+  top: calc(16px + env(safe-area-inset-top));
   right: 16px;
   max-width: 340px;
   width: calc(100% - 32px);
@@ -2157,7 +2159,7 @@ a { color: inherit; text-decoration: none; }
   }
 
   .view-section {
-    padding: 14px 14px 20px;
+    padding: calc(14px + env(safe-area-inset-top)) 14px 20px;
     align-items: stretch;
   }
 
@@ -2170,7 +2172,7 @@ a { color: inherit; text-decoration: none; }
     align-items: center;
     gap: 10px;
     width: calc(100% - 28px);
-    margin: 10px auto 0;
+    margin: calc(10px + env(safe-area-inset-top)) auto 0;
     padding: 10px 14px;
     border-radius: 10px;
     border: 1px solid rgba(129, 182, 76, 0.45);
@@ -2179,6 +2181,9 @@ a { color: inherit; text-decoration: none; }
     font-size: 0.84rem;
     font-weight: 700;
     cursor: pointer;
+  }
+  .mobile-return-bar:not(.hidden) ~ .view-section {
+    padding-top: 14px;
   }
   .mobile-return-bar span:nth-child(2) { flex: 1; text-align: left; }
   .mobile-return-bar.hidden { display: none !important; }
@@ -2223,9 +2228,12 @@ a { color: inherit; text-decoration: none; }
     border: none;
     background: transparent;
     color: var(--text);
+    min-width: 36px;
+    min-height: 36px;
     padding: 6px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     cursor: pointer;
   }
 
@@ -2255,7 +2263,7 @@ a { color: inherit; text-decoration: none; }
   /* Mobile Fullscreen Direct Messages Activity */
   .dm-workspace {
     grid-template-columns: 1fr;
-    height: calc(100dvh - 88px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .dm-chat-col { display: none; }
   .dm-workspace.chat-open .dm-threads-col { display: none; }
@@ -2266,6 +2274,8 @@ a { color: inherit; text-decoration: none; }
     z-index: 62;
     background: var(--bg);
     height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   /* Mobile Bottom Navigation Bar */
@@ -2311,7 +2321,7 @@ a { color: inherit; text-decoration: none; }
   .game-workspace { grid-template-columns: 1fr; height: 100%; }
   .game-board-col {
     height: 100dvh;
-    padding: 0 8px calc(98px + env(safe-area-inset-bottom));
+    padding: env(safe-area-inset-top) 8px calc(98px + env(safe-area-inset-bottom));
     justify-content: space-between;
     gap: 4px;
   }
@@ -2327,9 +2337,12 @@ a { color: inherit; text-decoration: none; }
     border: none;
     background: transparent;
     color: var(--text);
+    min-width: 36px;
+    min-height: 36px;
     padding: 6px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     cursor: pointer;
   }
   .mgtop-title { display: flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 700; }
@@ -2402,6 +2415,8 @@ a { color: inherit; text-decoration: none; }
     position: fixed;
     inset: 0;
     height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
     z-index: 65;
     border-radius: 0;
     transform: translateY(105%);
