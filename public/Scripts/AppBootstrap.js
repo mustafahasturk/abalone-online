@@ -28,6 +28,7 @@
           if (this.Store.Friends.length > 0 || this.Store.Groups.length > 0) {
             this.SocialView.RefreshFriendsStatuses();
           }
+          this.Notify.SyncPushSubscription(this.Online);
         },
         OnConnectionStatus: (Connected, PingMs, ServerOffset) => this.OnConnectionStatus(Connected, PingMs, ServerOffset),
         OnServerStats: (Stats) => this.OnServerStats(Stats),
@@ -1178,7 +1179,10 @@
         this.SocialView.UpdateChatNotifyPrompt();
         this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
         if (Res.Status === 'granted') {
+          this.Notify.SyncPushSubscription(this.Online);
           this.ShowToast(this.I18n.Translate('ToastNotifyEnabled'));
+        } else if (Res.Status === 'off') {
+          this.Notify.UnsubscribePush(this.Online);
         } else if (Res.Status === 'denied') {
           this.ShowToast(this.I18n.Translate('ToastNotifyDenied'));
         } else if (Res.Status === 'unsupported') {
@@ -1189,6 +1193,7 @@
       this.El('LanguageSelect').value = this.I18n.GetLocale();
       this.El('LanguageSelect').addEventListener('change', (Ev) => {
         this.I18n.SetLocale(Ev.target.value);
+        this.Notify.SyncPushSubscription(this.Online);
         this.El('BtnToggleSound').textContent = this.I18n.Translate(this.Sound.IsEnabled() ? 'SoundOn' : 'SoundOff');
         this.El('BtnToggleNotifications').textContent = this.Notify.GetButtonLabel();
         this.SocialView.UpdateProfileUi();

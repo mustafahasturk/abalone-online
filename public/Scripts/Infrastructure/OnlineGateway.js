@@ -16,6 +16,7 @@
       this.SessionKey = 'AbaloneOnlineSession';
       this.UserProvider = null;
       this.PingTimer = null;
+      this.VapidPublicKey = null;
       this.BindBrowserNetworkEvents();
     }
 
@@ -252,9 +253,22 @@
     RegisterUser(Profile, OnAck = null) {
       if (this.Mode === 'socket' && this.Socket && this.Socket.connected) {
         this.Socket.emit('RegisterUser', Profile, (Res) => {
+          if (Res && Res.Ok && Res.VapidPublicKey) {
+            this.VapidPublicKey = Res.VapidPublicKey;
+          }
           if (typeof OnAck === 'function') OnAck(Res);
         });
       }
+    }
+
+    SavePushSubscription(Subscription, Locale) {
+      if (!Subscription) return Promise.resolve({ Ok: false });
+      return this.EmitWithAck('SavePushSubscription', { Subscription, Locale });
+    }
+
+    RemovePushSubscription(Endpoint) {
+      if (!Endpoint) return Promise.resolve({ Ok: false });
+      return this.EmitWithAck('RemovePushSubscription', { Endpoint });
     }
 
     GetActiveUsers() {

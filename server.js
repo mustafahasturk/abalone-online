@@ -10,7 +10,9 @@ const RateLimiter = require('./src/Server/Domain/RateLimiter');
 const RoomRepository = require('./src/Server/Repositories/RoomRepository');
 const UserRepository = require('./src/Server/Repositories/UserRepository');
 const GroupRepository = require('./src/Server/Repositories/GroupRepository');
+const PushRepository = require('./src/Server/Repositories/PushRepository');
 const MatchmakingService = require('./src/Server/Services/MatchmakingService');
+const PushService = require('./src/Server/Services/PushService');
 const SocialService = require('./src/Server/Services/SocialService');
 const RoomService = require('./src/Server/Services/RoomService');
 const { CreateHttpApp } = require('./src/Server/Transport/HttpApp');
@@ -22,6 +24,7 @@ const Port = process.env.PORT || Constants.DefaultPort;
 const RoomRepo = new RoomRepository();
 const UserRepo = new UserRepository();
 const GroupRepo = new GroupRepository();
+const PushRepo = new PushRepository();
 const Matchmaking = new MatchmakingService();
 
 let IoInstance = null;
@@ -51,9 +54,10 @@ const Emitter = {
 };
 
 const Limiter = new RateLimiter();
-const SocialSvc = new SocialService(UserRepo, Emitter, GroupRepo, RoomRepo);
+const PushSvc = new PushService(PushRepo);
+const SocialSvc = new SocialService(UserRepo, Emitter, GroupRepo, RoomRepo, PushSvc);
 const RoomSvc = new RoomService(RoomRepo, UserRepo, Matchmaking, SocialSvc, Emitter);
-const Controller = new SocketController(IoInstance, RoomSvc, SocialSvc, Matchmaking, RoomRepo, UserRepo, Limiter, GroupRepo);
+const Controller = new SocketController(IoInstance, RoomSvc, SocialSvc, Matchmaking, RoomRepo, UserRepo, Limiter, GroupRepo, PushSvc);
 
 Controller.Attach();
 

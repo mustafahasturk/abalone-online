@@ -3,7 +3,7 @@
 const Constants = require('../Domain/Constants');
 
 class SocketController {
-  constructor(Io, RoomSvc, SocialSvc, MatchmakingSvc, RoomRepo, UserRepo, Limiter, GroupRepo = null) {
+  constructor(Io, RoomSvc, SocialSvc, MatchmakingSvc, RoomRepo, UserRepo, Limiter, GroupRepo = null, PushSvc = null) {
     this.Io = Io;
     this.Rooms = RoomSvc;
     this.Social = SocialSvc;
@@ -12,6 +12,7 @@ class SocketController {
     this.UserRepo = UserRepo;
     this.Limiter = Limiter;
     this.GroupRepo = GroupRepo;
+    this.Push = PushSvc;
   }
 
   BroadcastStats() {
@@ -76,8 +77,33 @@ class SocketController {
         const Result = this.Social.RegisterUser(Socket, Payload);
         if (Result && Result.Ok && Socket.data.UserId) {
           this.Rooms.SyncPlayerProfile(Socket.data.UserId);
+          if (this.Push) Result.VapidPublicKey = this.Push.GetPublicKey();
         }
         if (typeof Callback === 'function') Callback(Result);
+      });
+
+      Socket.on('SavePushSubscription', (Payload, Callback) => {
+        if (!this.CheckRate(Socket, 'action', 10, 15000, Callback)) return;
+        const UserId = Socket.data.UserId;
+        if (!UserId || !this.Push || !this.Push.Repo) {
+          if (typeof Callback === 'function') Callback({ Ok: false, ErrorCode: 'ProfileRequired' });
+          return;
+        }
+        const Saved = this.Push.Repo.SaveSubscription(
+          UserId,
+          Payload ? Payload.Subscription : null,
+          Payload ? Payload.Locale : 'en'
+        );
+        if (typeof Callback === 'function') Callback({ Ok: Saved });
+      });
+
+      Socket.on('RemovePushSubscription', (Payload, Callback) => {
+        const UserId = Socket.data.UserId;
+        const Endpoint = Payload && typeof Payload.Endpoint === 'string' ? Payload.Endpoint : '';
+        if (UserId && Endpoint && this.Push && this.Push.Repo) {
+          this.Push.Repo.RemoveSubscription(UserId, Endpoint);
+        }
+        if (typeof Callback === 'function') Callback({ Ok: true });
       });
 
       Socket.on('GetActiveUsers', (Payload, Callback) => {

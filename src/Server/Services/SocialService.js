@@ -4,11 +4,12 @@ const Constants = require('../Domain/Constants');
 const Sanitizer = require('../Domain/Sanitizer');
 
 class SocialService {
-  constructor(UserRepository, Emitter, GroupRepository = null, RoomRepository = null) {
+  constructor(UserRepository, Emitter, GroupRepository = null, RoomRepository = null, PushService = null) {
     this.Users = UserRepository;
     this.Emit = Emitter;
     this.Groups = GroupRepository;
     this.Rooms = RoomRepository;
+    this.Push = PushService;
   }
 
   IsSocketActivelyPlaying(Socket) {
@@ -171,6 +172,7 @@ class SocialService {
     }
 
     this.Users.EnqueueFriendRequest(ToUserId, RequestInfo);
+    if (this.Push) this.Push.NotifyFriendRequest(ToUserId, RequestInfo);
     return { Ok: true, Queued: true };
   }
 
@@ -200,6 +202,7 @@ class SocialService {
     }
 
     this.Users.EnqueueFriendAccept(ToUserId, UserInfo);
+    if (this.Push) this.Push.NotifyFriendAccepted(ToUserId, UserInfo);
     return { Ok: true, TargetStatus: 'offline' };
   }
 
@@ -255,6 +258,7 @@ class SocialService {
     }
 
     this.Users.EnqueueMessage(ToUserId, MessagePayload);
+    if (this.Push) this.Push.NotifyDirectMessage(ToUserId, MessagePayload);
     return { Ok: true, Queued: true, Message: MessagePayload };
   }
 
@@ -515,6 +519,7 @@ class SocialService {
         this.Emit.ToSocket(Target.SocketId, 'GroupMessageReceived', FullPayload);
       } else {
         this.Groups.EnqueueGroupMessage(Member.UserId, FullPayload);
+        if (this.Push) this.Push.NotifyGroupMessage(Member.UserId, Group.Name, MessagePayload);
         QueuedCount++;
       }
     }

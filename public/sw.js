@@ -1,4 +1,4 @@
-const CacheName = 'abalone-v18';
+const CacheName = 'abalone-v19';
 const CoreAssets = [
   '/',
   '/index.html',
@@ -59,6 +59,29 @@ self.addEventListener('fetch', (Event) => {
       })
       .catch(() => caches.match(RequestObj).then((Cached) => Cached || caches.match('/index.html')))
   );
+});
+
+self.addEventListener('push', (Event) => {
+  let Data = {};
+  try {
+    Data = Event.data ? Event.data.json() : {};
+  } catch (_) {
+    try {
+      Data = { Body: Event.data ? Event.data.text() : '' };
+    } catch (_) {}
+  }
+
+  const Title = Data.Title || 'Abalone';
+  const Options = {
+    body: Data.Body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: Data.Tag || 'abalone-push',
+    renotify: true,
+    data: { Url: Data.Url || '/' }
+  };
+
+  Event.waitUntil(self.registration.showNotification(Title, Options));
 });
 
 self.addEventListener('notificationclick', (Event) => {
